@@ -94,10 +94,13 @@ test('Returning to the same folder invalidates saves, checkpoints and jobs from 
   assert.ok(again.session)
   assert.notEqual(again.session,p.session)
   const drafts={'main.tex':'old edits'}
-  for(const stale of [p,other]){
-    await assert.rejects(call('save',stale,{drafts}),/项目已切换/)
-    await assert.rejects(call('checkpoint',stale,{drafts}),/项目已切换/)
-    await assert.rejects(call('job',stale,revision('old request')),/项目已切换/)
+  for(const [locale,message] of [['zh','项目已切换，请重新操作。'],['en','The project changed. Please try again.']]){
+    await call('locale',again,{locale})
+    for(const stale of [p,other]){
+      await assert.rejects(call('save',stale,{drafts}),{message})
+      await assert.rejects(call('checkpoint',stale,{drafts}),{message})
+      await assert.rejects(call('job',stale,revision('old request')),{message})
+    }
   }
   assert.deepEqual(calls,[])
   assert.equal(read(path.join(first,'main.tex')),source)
@@ -112,10 +115,10 @@ test('A save dialog opened before a project switch cannot write a report afterwa
   const call=dispatcher(w,{showSaveDialog:()=>new Promise(resolve=>{finishDialog=resolve})})
   const filePath=path.join(dir,'existing.md')
   fs.writeFileSync(filePath,'keep')
-  const pending=call('exportReport',p,{markdown:'old report'})
+  const pending=call('exportReport',p,{markdown:'old report',locale:'en'})
   const next=w.open(second)
   finishDialog({canceled:false,filePath})
-  await assert.rejects(pending,/项目已切换/)
+  await assert.rejects(pending,{message:'The project changed. Please try again.'})
   assert.equal(read(filePath),'keep')
   assert.equal(w.p.session,next.session)
 })

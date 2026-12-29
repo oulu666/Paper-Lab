@@ -1,0 +1,78 @@
+.review-search{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  margin:12px 16px 0;
+  padding:0 7px 0 10px;
+  min-height:34px;
+  flex:none;
+  border:1px solid var(--rule2);
+  border-radius:8px;
+  color:var(--muted);
+  background:#f8fafd;
+  transition:background .15s,border-color .15s,box-shadow .15s
+}
+.review-search:hover{border-color:#c3cfe4}
+.review-search:focus-within{color:var(--deep);background:#fff;border-color:#7da1f8;box-shadow:0 0 0 3px #2859db0f}
+.review-search>svg.lucide{width:15px;height:15px}
+.inspector .review-search input[type=search]{
+  min-width:0;
+  width:100%;
+  flex:1;
+  padding:5px 0;
+  background:transparent;
+  border:none;
+  border-radius:0;
+  box-shadow:none;
+  color:var(--ink);
+  font-size:12.5px;
+  line-height:1.6
+}
+.review-search input::placeholder{color:var(--muted)}
+.review-search input::-webkit-search-cancel-button{display:none}
+.review-search button.icon{width:23px;height:23px;border-radius:5px;color:var(--muted)}
+.review-search button svg.lucide{height:14px;width:14px}
+.review-count{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.review-sr{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden;white-space:nowrap}
+.review-tabs.nav-tabs{gap:clamp(10px,5cqi,22px)}
+.review-filter.filter-line{flex:none;white-space:nowrap}
+.inspector .review-tiers.tiers{padding:10px 16px 0;gap:6px}
+.inspector .review-tiers button{flex:1;gap:4px;padding:5px 3px;min-width:0;font-variant-numeric:tabular-nums}
+.review-tiers b{font-variant-numeric:tabular-nums}
+.inspector .review-scroll{overflow-anchor:auto}
+.review-group{display:flow-root}
+.review-group:empty{overflow-anchor:none}
+.review-card .card-top:focus-visible,.health-item>button:focus-visible{outline-offset:-3px}
+.review-card .card-top .state{white-space:nowrap}
+.review-card .card-top .dim-name{overflow-wrap:anywhere}
+.review-card .brief{gap:8px}
+.review-card .brief>span:last-child{flex:none}
+.review-detail .review-actions,.review-detail .evidence .row{flex-wrap:wrap}
+.review-detail .evidence .row button{max-width:100%;white-space:normal;text-align:left}
+.review-detail .trace .source-link{min-width:0;overflow-wrap:anywhere;white-space:normal;text-align:left}
+.review-detail .trace .blue{flex:none}
+.review-scroll .overview-item .sub,.health-item .sub,.log .diag,.log h3{overflow-wrap:anywhere}
+.review-scroll .overview-item{content-visibility:auto;contain-intrinsic-block-size:auto 105px}
+.review-scroll .start-review{grid-template-columns:minmax(0,1fr)}
+.review-scroll .start-review button{white-space:normal}
+.review-scroll .start-header>div{min-width:0}
+.inspector .log pre{user-select:text;overflow-wrap:anywhere}
+html[data-theme=dark] .review-search{background:#192231;border-color:var(--rule2)}
+html[data-theme=dark] .review-search:hover{border-color:#536783}
+html[data-theme=dark] .review-search:focus-within{background:#172131;border-color:#7da1f8;box-shadow:0 0 0 3px #789ff01f}
+html[data-theme=dark] .inspector .review-search input[type=search]{background:transparent;color:var(--ink);border:none;box-shadow:none}
+@container inspector (max-width:370px){
+  .inspector .review-tabs.nav-tabs{padding-inline:12px;gap:12px}
+  .inspector .review-tabs.nav-tabs button{font-size:12.5px;gap:4px}
+  .inspector .review-tiers.tiers{gap:5px;padding-inline:10px}
+  .inspector .review-tiers button{font-size:11.5px;gap:3px}
+  .review-search{margin-inline:10px}
+  .review-card .card-top .row{gap:6px}
+  .review-detail .review-actions .primary{padding-inline:9px}
+  .inspector .log>.row{flex-wrap:wrap;gap:4px}
+}
+@media(max-height:795px){
+  .review-search{margin-top:9px;min-height:31px}
+  .inspector .review-search input[type=search]{padding-block:3px}
+  .inspector .review-tiers.tiers{padding-top:8px}
+}

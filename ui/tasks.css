@@ -1,0 +1,122 @@
+.task-pane {
+  --task-copy: #55657d;
+  --task-bg: #f5f8fc;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+html[data-theme="dark"] .task-pane {
+  --task-copy: var(--secondary, #c9d4e7);
+  --task-bg: var(--raised, #222b3a);
+}
+.task-pane .task-row, .task-pane .job-extra, .task-pane .retry-proof,
+.task-pane .task-help .row, .bottom-actions.task-footer {
+  flex-wrap: wrap;
+}
+.task-pane :is(.sub-link, .expert-picker, .guide-list > button, .dimension-grid button,
+  .task-row > button, .suggest button, .task-help button, .task-scope button, .job-extra button) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  max-width: 100%;
+}
+.task-pane .task-intro, .task-pane .task-progress p,
+.task-pane :is(.task-help, .task-scope, .task-retry) {
+  font-size: 12px;
+  color: var(--task-copy);
+  line-height: 1.65;
+}
+.task-pane .task-intro { margin: 2px 0 0 }
+.task-pane :is(.task-help, .task-scope, .task-retry) {
+  margin: 11px 0;
+  border-radius: 9px;
+  padding: 10px 12px;
+  background: var(--task-bg);
+  user-select: text;
+}
+.task-pane :is(.task-help, .task-retry) {
+  border: 1px solid var(--rule2);
+  background: transparent;
+}
+.task-pane .task-help p, .task-pane .task-scope p { margin-top: 4px }
+.task-pane .task-help .row { margin-top: 5px; gap: 2px 6px }
+.task-pane :is(.task-help, .task-retry, .task-scope) button {
+  min-height: 26px;
+  padding: 4px 5px;
+  margin-left: -5px;
+  font-size: 12px;
+  text-align: left;
+}
+.task-pane .task-help button.task-offline {
+  display: flex;
+  margin: 5px 0 -2px;
+  padding: 7px 0 2px;
+  border-top: 1px solid var(--rule);
+  width: 100%;
+  justify-content: flex-start;
+  border-radius: 0;
+}
+.task-pane .task-scope .row { align-items: flex-start }
+.task-pane .task-scope .row > svg { color: var(--deep); margin-top: 2px }
+.task-pane .task-scope .row > span { font-variant-numeric: tabular-nums }
+.task-pane .task-scope details { margin-top: 5px; color: inherit }
+.task-pane .task-scope details > summary { color: var(--deep); width: fit-content }
+.task-pane .task-scope ul { padding-left: 17px; margin: 0 }
+.task-pane .task-scope code { font-size: 11.5px }
+.task-pane .task-progress b { display: flex; align-items: center; gap: 6px }
+.task-pane .task-progress p { margin-top: 5px }
+.task-pane .task-retry button { margin-top: 4px }
+.task-pane .retry-proof span { flex: 1 0 115px }
+.task-pane .retry-proof button { padding: 6px }
+.task-pane .task-submit { margin: 10px 0 16px }
+.task-pane .empty { padding: 28px 10px }
+.task-pane > .subnav:first-child { margin-top: 0 }
+.task-pane .subnav .sub { font-variant-numeric: tabular-nums }
+.task-pane .dimension-grid button {
+  height: auto;
+  min-height: 46px;
+  padding: 9px 16px 9px 10px;
+  text-align: left;
+}
+.task-pane .dimension-grid button span { min-width: 0 }
+.task-pane .sel-info .row > b { flex-shrink: 0 }
+.task-pane .sel-info .source-link { min-width: 0 }
+.task-pane .job-main .row > time { white-space: nowrap }
+.task-pane .job-main .row > em { flex-shrink: 0 }
+.task-pane .job-main b.ellip { font-size: 13px }
+.task-pane.thread > small { display: block; margin-top: 8px }
+.panel-h .task-new .task-new-compact { display: none }
+.task-pane .job-main .sub { margin-top: 7px }
+.task-pane .expert-picker .sub { margin-top: 1px }
+.task-pane .expert-picker { padding: 9px 11px }
+.task-pane .provider-block { margin: 11px 0; padding-top: 11px }
+.task-pane .provider-block .tip + .tip { margin-top: 2px }
+.task-pane .dimension-grid { margin: 11px 0 13px; gap: 7px }
+@media (max-height: 795px) {
+  .inspector .task-pane .dimension-grid button { height: auto; min-height: 40px; padding-block: 7px }
+}
+@container inspector (max-width: 410px) {
+  html[lang="en"] .panel-h .task-new > span { display: none }
+  html[lang="en"] .panel-h .task-new > .task-new-compact { display: inline }
+  html[lang="en"] .panel-h .task-new { padding-inline: 7px }
+  .task-pane .dimension-grid button { font-size: 12.5px; gap: 6px }
+}
+@container inspector (max-width: 360px) {
+  .inspector .task-pane { padding-inline: 12px }
+  .task-pane .dimension-grid button { font-size: 12px; gap: 5px; padding-inline: 7px 15px }
+  .task-pane .job-main { padding: 12px 10px }
+  .task-pane .job-main .job-status { gap: 4px }
+  .task-pane .subnav .segments button { padding-inline: 7px }
+  .task-pane .provider-block .row { gap: 4px }
+  .task-pane .provider-block .caption { font-size: 12px }
+  .task-pane .provider-block .model > input + select { max-width: 33% }
+  .inspector .nav-tabs.task-tabs { gap: 15px; padding-inline: 13px }
+  .inspector .task-footer { padding-inline: 13px; gap: 5px }
+}
+@container inspector (max-width: 315px) {
+  .panel-h .task-new > span, html[lang="en"] .panel-h .task-new > .task-new-compact { display: none }
+  .task-pane .dimension-grid { grid-template-columns: 1fr }
+  .task-pane .task-submit > button { width: 100% }
+  .task-pane .provider-block .row { flex-wrap: wrap }
+  .task-pane .provider-block .caption { flex-basis: 100% }
+  .task-pane .subnav .sub { flex-basis: 100% }
+}

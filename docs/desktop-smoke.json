@@ -1,0 +1,20 @@
+{
+  "version": "1.2.0",
+  "status": "pass",
+  "events": [
+    "First launch in a new local profile and language preferences",
+    "Bundled demo compiles offline and renders with actual PDF text",
+    "Local checks, command palette and source split view",
+    "Help and project settings",
+    "Exported current PDF",
+    "English, dark mode and 790 / 1100 / 1540 pixel layouts",
+    "Selecting a passage retains the unsent revision request",
+    "Chinese template with local XeCJK and PDF",
+    "Draft checkpoint, reload, restore, then explicit save",
+    "Cancel and confirm switching, open a .tex file, preserve edits",
+    "Forget a recent entry while retaining the actual file",
+    "Native close cancellation and immediate quit preserve the latest edits"
+  ],
+  "warnings": [],
+  "errors": []
+}

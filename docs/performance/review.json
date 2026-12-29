@@ -1,0 +1,129 @@
+{
+  "rounds": 5,
+  "order": [
+    "previous",
+    "current",
+    "current",
+    "previous",
+    "previous",
+    "current",
+    "current",
+    "previous",
+    "previous",
+    "current"
+  ],
+  "platform": "win32",
+  "arch": "x64",
+  "node": "v24.18.0",
+  "electron": "45.8.2",
+  "chromium": "156.0.8078.159",
+  "esbuild": "0.28.2",
+  "fixture": {
+    "sha256": "729cecae9297a1513ab7390db0ac0b8903b30e28ec02743282529d77580adf98",
+    "items": 1200,
+    "pending": 999,
+    "jobs": 60,
+    "width": 345,
+    "height": 840,
+    "language": "en",
+    "theme": "light",
+    "hardwareAcceleration": false,
+    "pollMs": 15
+  },
+  "variants": {
+    "current": {
+      "reviewSha256": "e4fc9a0e2db0ad54464ab80f502f1855ac4d78d8539a9a5e60509e3fe2847d96",
+      "median": {
+        "mountMs": 48,
+        "mounted": 20,
+        "nodes": 536,
+        "openMs": 24,
+        "tierMs": 30
+      },
+      "raw": [
+        {
+          "mountMs": 67,
+          "mounted": 20,
+          "nodes": 536,
+          "openMs": 32,
+          "tierMs": 27
+        },
+        {
+          "mountMs": 48,
+          "mounted": 20,
+          "nodes": 536,
+          "openMs": 30,
+          "tierMs": 39
+        },
+        {
+          "mountMs": 42,
+          "mounted": 20,
+          "nodes": 536,
+          "openMs": 24,
+          "tierMs": 40
+        },
+        {
+          "mountMs": 51,
+          "mounted": 20,
+          "nodes": 536,
+          "openMs": 24,
+          "tierMs": 30
+        },
+        {
+          "mountMs": 28,
+          "mounted": 20,
+          "nodes": 536,
+          "openMs": 16,
+          "tierMs": 16
+        }
+      ]
+    },
+    "previous": {
+      "reviewSha256": "866c4a42c228ee6f87460b703624ed8b23202cf5020afd75610952ccc4f3b829",
+      "median": {
+        "mountMs": 823,
+        "mounted": 999,
+        "nodes": 21785,
+        "openMs": 108,
+        "tierMs": 89
+      },
+      "raw": [
+        {
+          "mountMs": 875,
+          "mounted": 999,
+          "nodes": 21785,
+          "openMs": 278,
+          "tierMs": 81
+        },
+        {
+          "mountMs": 877,
+          "mounted": 999,
+          "nodes": 21785,
+          "openMs": 105,
+          "tierMs": 89
+        },
+        {
+          "mountMs": 601,
+          "mounted": 999,
+          "nodes": 21785,
+          "openMs": 188,
+          "tierMs": 109
+        },
+        {
+          "mountMs": 823,
+          "mounted": 999,
+          "nodes": 21785,
+          "openMs": 108,
+          "tierMs": 95
+        },
+        {
+          "mountMs": 500,
+          "mounted": 999,
+          "nodes": 21785,
+          "openMs": 72,
+          "tierMs": 63
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,87 @@
+\runninghead{Evaluation}
+\section{Experiments}
+The numbers in this worked example are synthetic.
+The two collections supply names for the example splits.
+They do not represent new benchmark measurements.
+The files in the data folder define all counts, depths and timing values used in this document.
+
+\subsection{Study design}
+We consider two equally sized sets of English questions, Natural Questions and TriviaQA.
+Each set contains 500 examples in the tutorial.
+For a given question, both policies receive the same ranked list.
+The reader, text normalization rules and answer key are shared.
+
+We measure accuracy as the fraction of exact matches.
+The reference answer and the predicted answer are lowercased before scoring.
+We remove punctuation and collapse repeated whitespace.
+The scorer marks a question correct if any accepted answer matches.
+
+We average the number of passages over all questions, including those that are answered incorrectly.
+This prevents an early mistake from disappearing from the cost accounting.
+Table~1 shows one row for each maximum depth in the sweep. The setup follows the accompanying example protocol~\cite{protocol}.
+
+\subsection{Latency model}
+We estimate the cost of a batch by separating the time spent on the query from that spent reading passages.
+For a batch of $n$ questions, the mean time per question is
+\begin{equation}
+ \bar{t}=t_0+\frac{1}{n}\sum_{i=1}^{n}t_r(k_i).
+\end{equation}
+Here $t_0$ includes the computation shared across all candidate depths, and $t_r$ gives the time required by the reader.
+The adaptive policy also accounts for the cost of choosing a prefix.
+
+The timing table is illustrative.
+It includes synthetic service times for each configuration, so these estimates should not be used to provision hardware.
+A real deployment would need to repeat the comparison at a specified load and with matched batching policies.
+
+\subsection{Accuracy and reading cost}
+At a limit of one passage, both policies receive exactly the same evidence.
+As the limit rises, the fixed policy always reads the entire list.
+The adaptive policy can use longer lists for questions that remain ambiguous and stop early for others.
+
+At the largest limit in Table~1, the fixed policy answers 82.8\% of questions correctly and reads eight passages.
+The adaptive policy answers 86.4\% correctly and reads four passages on average.
+The difference in accuracy is 3.6 percentage points.
+
+\newpage
+\runninghead{Cost analysis}
+\noindent\begin{minipage}{\columnwidth}
+\centering
+\includegraphics[width=\linewidth]{figures/latency.pdf}
+\captionof{figure}{Mean latency by retrieval depth. Each point uses the synthetic timing model and includes both question sets.}
+\label{fig:time}
+\end{minipage}
+
+\subsection{Where the savings occur}
+At one passage the routing step adds a small amount of work.
+The gap between the two policies widens as the limit increases, because the fixed reader must process every additional passage.
+The last point of Figure~2 corresponds to 83 milliseconds for the adaptive policy and 133 milliseconds for the fixed policy.
+
+To interpret the savings, consider two questions that receive the same ranking scores but differ in the number of possible answers.
+The first question includes an identifying date.
+For the second question the date appears only in the retrieved text.
+Only the second reader needs to check a second passage to resolve the date.
+
+\noindent\begin{minipage}{\columnwidth}
+\vspace{7pt}
+\captionof{table}{Synthetic counts at a limit of eight passages. The last column reports the mean retrieved depth.}
+\renewcommand{\arraystretch}{1.22}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Split & Correct & Total & Read \\
+\midrule
+Natural Questions & 420 & 500 & 4.4 \\
+TriviaQA & 444 & 500 & 3.6 \\
+\midrule
+Pooled & 864 & 1,000 & 4.0 \\
+\bottomrule
+\end{tabular*}
+\end{minipage}
+
+\subsection{Sensitivity to the limit}
+Reading an extra passage may add a distractor or resolve a missing link.
+We use Table~2 to separate the question sets at the largest limit.
+Holding the question sets fixed makes the depth comparison easier to interpret.
+
+The aggregates alone cannot identify which questions changed from wrong to correct.
+For that comparison we would need paired outcomes for individual questions.
+The accompanying example therefore reports descriptive differences without significance tests.

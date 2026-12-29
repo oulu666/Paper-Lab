@@ -1,0 +1,35 @@
+% Paper Lab 本地练习。摘要故意保留一个统计口径错误，供校对使用。
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=23mm,bottom=24mm]{geometry}
+\usepackage{xeCJK,amsmath,booktabs,xcolor}
+\IfFontExistsTF{SimSun}{\setCJKmainfont[BoldFont=SimHei]{SimSun}}{\setCJKmainfont[BoldFont=FandolSong-Bold.otf]{FandolSong-Regular.otf}}
+\setCJKmonofont{FandolFang-Regular.otf}
+\renewcommand{\abstractname}{摘要}
+\definecolor{ink}{HTML}{182C4D}
+\definecolor{blue}{HTML}{2250B9}
+\pagestyle{empty}
+\setlength{\parindent}{2em}
+\setlength{\parskip}{3pt}
+\renewcommand{\baselinestretch}{1.2}
+\begin{document}
+\noindent{\large\bfseries\textcolor{blue}{Paper Lab}}\hfill{\small 中文练习稿 \quad / \quad 合成数据}
+\par\noindent\textcolor{blue}{\rule{\linewidth}{1.1pt}}
+\vspace{8pt}
+\begin{center}
+{\LARGE\bfseries\color{ink}分组大小如何影响准确率的汇总}
+\end{center}
+\begin{abstract}
+两组试题的数量不同时，按组平均与按题平均衡量的是两个不同的问题。本文使用两组模拟计数，比较这两种汇总方式。
+按每道题等权计算，模型在 60 道题上的总体准确率为 75.0\%。
+\end{abstract}
+\section{研究设计}
+固定答题规则，对甲、乙两组试题分别记录答对数与题目总数。甲组包含 40 道题，乙组包含 20 道题。每道题只计一次。本文关心从全部试题中等概率抽出一道题时，模型答对该题的比例。
+\input{sections/results}
+\section{解释与边界}
+甲组的题量是乙组的两倍，答对的比例也更高。如果先等概率选组，再从该组等概率选题，甲乙两组各占一半权重，得到的结果是两组准确率的算术平均值。
+若每道题等权，则甲组占三分之二、乙组占三分之一。汇总时应先相加各组的答对数，再除以全部题数。两种口径的差异来自抽样权重。
+\par 本练习只说明统计口径会改变报告的数值。所有计数均为演示用的合成数据，无法据此推断真实模型的能力。
+\vfill
+\noindent\textcolor{blue}{\rule{\linewidth}{0.45pt}}\par
+\noindent{\small\color{ink}原始计数见 \texttt{data/groups.tsv} \hfill Paper Lab \quad 01}
+\end{document}

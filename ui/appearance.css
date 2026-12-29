@@ -1,0 +1,357 @@
+/* Only the chrome changes theme. The PDF canvas, text layer and attachments
+   keep their own colours, including when the OS forces a contrast palette. */
+:root {
+  --focus-ring: #2555bd;
+  --focus-width: 2px;
+  accent-color: var(--b);
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e9eef8;
+  --muted: #aab8cf;
+  --faint: #96a7c1;
+  --b: #88adff;
+  --deep: #a9c6ff;
+  --soft: #20355a;
+  --rule: #303a4c;
+  --rule2: #414e64;
+  --bg: #10151e;
+  --green: #78d9b5;
+  --danger: #ffa399;
+  --warning: #ffc37d;
+  --surface: #191f2a;
+  --raised: #222b3a;
+  --field: #121822;
+  --control: #61718c;
+  --hover: #293446;
+  --action: #3764d8;
+  --secondary: #c9d4e7;
+  --focus-ring: #a7cbff;
+  --accent-line: #6086d7;
+  --float-shadow: 0 10px 32px #0005, 0 1px 5px #0003;
+  --syntax-keyword: #f3a8dd;
+  --syntax-string: #86d8eb;
+  --syntax-bracket: #efc287;
+  --syntax-comment: #99a9c2;
+  --syntax-heading: #9fbeff;
+  --syntax-meta: #c8b3ff;
+
+  &, body, #root, .app, .workspace, .pane, .topbar, .toolbar,
+  .panel-h, .inspector, .statusbar, .launch {
+    background-color: var(--surface);
+  }
+  .sidebar { background: #151b25 }
+  .brand .wordmark, .launch .wordmark { filter: brightness(0) invert(.94) }
+  ::-webkit-scrollbar-thumb { background-color: #4b5a72 }
+  ::-webkit-scrollbar-thumb:hover { background-color: #677895 }
+  .warning { color: var(--warning) !important }
+  .statusbar, .statusbar > button, .project-button > svg.lucide, .panel-h > .icon,
+  .pagecount, .side-label, .side-scroll .secnum, .side-scroll .depth1, .side-scroll .depth2,
+  .side-scroll .file-row svg, .side-scroll .folder-row svg { color: var(--muted) }
+  .side-scroll button, .toolbar button, .panel-footer, .bottom-actions { color: var(--secondary) }
+  .toolbar .on, .panel-h > svg, .panel-footer svg:first-child { color: var(--b) }
+  .segments { background: var(--field) }
+  .segments button { color: var(--muted) }
+  .segments button.active {
+    background: #303d54;
+    color: var(--ink);
+    box-shadow: 0 1px 4px #0003, inset 0 0 0 1px #52627c80;
+  }
+  .right-tabs > button b, .nav-tabs b { background: var(--hover); color: var(--secondary) }
+  .right-tabs > button.on b, .nav-tabs button.active b { background: #314e82; color: #e3edff }
+  .side-head .active, .side-scroll button.chosen { background: var(--soft); color: var(--deep) }
+  .side-scroll .chosen :is(svg,small) { color: inherit }
+  .drop, .quick, .findbar, .box-hint, .pl-reading .pl-ref-note {
+    background: var(--raised);
+    color: var(--ink);
+    border-color: var(--rule2);
+    box-shadow: var(--float-shadow);
+  }
+  .quick, .findbar, .box-hint { outline: 1px solid var(--rule2) }
+  .side-search { background: var(--field); border-color: var(--control) }
+  .side-search input { background: transparent }
+
+  /* Reader */
+  .pdf-scroll { background: #0d1119 }
+  .sheet {
+    background: white;
+    color-scheme: light;
+    box-shadow: 0 0 0 1px #FFFFFF24, 0 4px 16px #0004;
+  }
+  .sheet .quick { color-scheme: dark }
+  .sheet .job-box b { background: var(--action) }
+  .pagecount > input[aria-label] { background: var(--field) !important; color: var(--ink) }
+  .stale-info { background: #45331f; color: var(--warning); box-shadow: var(--float-shadow) }
+  .stale-info:hover:not(:disabled) { background: #573f25; color: #ffe1b5 }
+
+  /* The CodeMirror selection layer sits behind the active line. */
+  .cm-host { background: var(--field) }
+  .cm-editor {
+    color: var(--ink);
+    .cm-gutters { background: #151b25; border-color: var(--rule); color: var(--faint) }
+    .cm-activeLine { background: #638eef15 }
+    .cm-activeLineGutter { background: var(--soft); color: var(--deep) }
+    .cm-cursor, .cm-dropCursor { border-left-color: var(--ink) }
+    .cm-selectionBackground { background: #2c3e5b }
+    &.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground { background: #304e7e }
+    .cm-selectionMatch { background: #4bc6aa38 }
+    .cm-searchMatch { background: #ffbf4440; box-shadow: inset 0 -1px #f4c284 }
+    .cm-searchMatch-selected { background: #ffa55555; outline: 1px solid #ffa95b }
+    .cm-searchMatch .cm-selectionMatch { background: transparent }
+    .cm-target-red { background: #ff6e5938; text-decoration-color: #ff948a }
+    .cm-target-blue { background: #5c96fb48 }
+    .cm-panels, .cm-tooltip { background: var(--surface); border-color: var(--rule2); color: var(--secondary) }
+    .cm-panel .cm-button { background: var(--raised); border-color: var(--control) }
+    .cm-panel button:hover:not(:disabled) { background: var(--hover) }
+    .cm-panel .cm-textfield { color: var(--ink) }
+    .cm-specialChar { color: var(--danger) }
+  }
+
+  /* Review and tasks */
+  .tiers b, .brief, .card-top .dim-name, .source-name span, .tiny-head, .diff-label,
+  .empty p, .empty small, .empty > svg.lucide, .start-review p { color: var(--muted) }
+  .tiers .active, .expert-list > button.chosen { border-color: var(--accent-line) }
+  .tiers .active b { color: inherit }
+  .t1 { --tier-bg: #492932; --tier-color: #ffb3a5; --tier-dot: #ff8a7c }
+  .t2 { --tier-bg: #233a61; --tier-color: #b4cfff; --tier-dot: #88aeff }
+  .t3 { --tier-bg: #333e52; --tier-color: #cbd6eb; --tier-dot: #a2b2cb }
+  .review-card, .health-item, .job, .overview-item, .start-review {
+    background: #1e2633;
+    border-color: var(--rule2);
+    box-shadow: none;
+  }
+  .review-card.expanded, .health-item.expanded {
+    border-color: var(--accent-line);
+    box-shadow: 0 0 0 1px #426ab548, 0 3px 12px #0002;
+  }
+  .review-card:has(.card-top:hover) { border-color: var(--b) }
+  button.card-top:hover:not(:disabled) { background: var(--hover) }
+  .start-review h3 { color: var(--ink) }
+  .start-review .start-symbol, .request { color: var(--deep); background: var(--soft) }
+  .source-name, .reason, .review-actions .talk, details > summary, .provider-block .caption,
+  .suggest button, .pl-evidence { color: var(--secondary) }
+  .evidence, .thread .answer, .edit-diff .before-edit, .diff > .pl-excerpt, blockquote, .log pre {
+    background: var(--field);
+    color: var(--secondary);
+  }
+  .diff .minus { background: #41262e; color: #ffb3ab }
+  .diff .plus { background: #163c35; color: #8ce5c2 }
+  .diff > .pl-excerpt, blockquote { border-left-color: var(--accent-line) }
+  .evidence .row button, .diff-label button, .evidence code, button.source-link, .trace button,
+  .filter-line, .reply-to, .reference, .sel-info, .sel-info .row > b, .retry-proof,
+  .expert-picker > svg:first-child, .guide-list button > svg:first-child, .health-lines button span {
+    color: var(--deep);
+  }
+  .expert-picker { background: var(--raised) }
+  .dimension-grid button.checked { color: var(--deep); background: var(--soft); border-color: var(--accent-line) }
+  .dimension-grid button svg.lucide:last-child:not(:first-child) { color: var(--deep) }
+  .diag { color: var(--warning) }
+  .toast { background: #14392f; color: #9ce7cc; border-color: #37725f; box-shadow: var(--float-shadow) }
+  .toast.error { background: #41262e; color: #ffb9af; border-color: #98524d }
+
+  /* Dialogs and notation */
+  .modal, dialog.pl-formula-dialog {
+    background: var(--surface);
+    color: var(--ink);
+    border-color: var(--rule2);
+    box-shadow: 0 0 0 1px var(--rule2), 0 18px 76px #0007;
+  }
+  .modal::backdrop, .pl-formula-dialog::backdrop { background: #060a1299 }
+  .modal-body p:not(.tip), .pl-ref-note > .row, .pl-size button { color: var(--secondary) }
+  .project-path, .note, .shortcuts kbd, .pl-preview, .pl-large-math, .pl-ref-note code {
+    background: var(--field);
+    border-color: var(--rule2);
+    color: var(--secondary);
+  }
+  .switch-row input { background: #57647a }
+  .switch-row input:checked { background: var(--action) }
+  .md-preview h3, .pl-ref, .pl-identifier, .pl-mode, .pl-size button[aria-pressed=true] { color: var(--deep) }
+  .pl-preview > small { color: var(--muted) }
+  .pl-size { background: var(--field) }
+  .pl-size button:hover { background: var(--hover) }
+  .pl-large-math { color: var(--ink) }
+  .pl-reading .pl-formula { scrollbar-color: var(--control) transparent }
+  .pl-reading button.pl-formula:hover:not(:disabled) { background: #82aaff26; color: inherit }
+  .pl-literal, .pl-identifier, .diff > div > .pl-body .pl-literal { background: #99b4e61a }
+  .diff :is(.plus,.minus) .pl-identifier { color: inherit }
+  .pl-missing { color: #ffd18d; background: #49351e; border-color: #78562a }
+  .pl-reading button.pl-missing:hover:not(:disabled) { color: #ffe0af; background: #5a4123 }
+}
+
+/* Use the same specificity as the base controls. Component states take priority. */
+:where(html[data-theme="dark"]) button:is(.primary,.small-primary) { color: white; background: var(--action) }
+:where(html[data-theme="dark"]) button:is(.primary,.small-primary):hover:not(:disabled) { color: white; background: #2d56c5 }
+:where(html[data-theme="dark"]) :where(.app,.modal,.pl-formula-dialog,.pl-ref-note,.launch,.toast) {
+  button { color: var(--secondary) }
+  button:hover:not(:disabled) { background: var(--hover); color: var(--ink) }
+  button:active:not(:disabled) { background: #35425a }
+  button.danger-btn { color: white; background: #ba413a }
+  button.danger-btn:hover:not(:disabled) { color: white; background: #a03631 }
+  button.outline-btn { background: var(--raised); border-color: var(--control) }
+  button.on, button.on:hover:not(:disabled), button.blue:hover:not(:disabled) {
+    color: var(--deep);
+    background: var(--soft);
+  }
+  input:not([type=checkbox]):not([type=range]), textarea, select {
+    background: var(--field);
+    border-color: var(--control);
+    color: var(--ink);
+  }
+  input::placeholder, textarea::placeholder { color: var(--faint) }
+  input:focus, textarea:focus, select:focus {
+    border-color: var(--b) !important;
+    box-shadow: 0 0 0 3px #88adff20;
+  }
+}
+
+/* Keep the mode selector centred when there is room. At intermediate widths
+   a long tab name or a large count may borrow space from the project name. */
+html[lang="en"] {
+  .topbar { grid-template-columns: minmax(0,1fr) auto minmax(max-content,1fr) }
+  .project-menu, .more-menu { width: min(300px, 80vw) }
+  .drop > button { white-space: normal }
+  .drop kbd { white-space: nowrap }
+  .side-head button:not(.icon) { padding-inline: 6px; gap: 5px }
+  .panel-h h2 { line-height: 1.2 }
+  .panel-h .small-primary { gap: 4px }
+  .dimension-grid button {
+    height: auto;
+    min-height: 48px;
+    padding: 7px 19px 7px 10px;
+    white-space: normal;
+    text-align: left;
+  }
+  .sub-link, .expert-picker, .guide-list > button, .start-review > button,
+  .suggest button, .panel-footer, .bottom-actions > button {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .thread .actions { flex-wrap: wrap }
+  .provider-block .caption { white-space: normal }
+  .provider-block .model select:last-child:not(:nth-child(2)) { flex-shrink: 0; max-width: 45% }
+  .box-hint, .stale-info { white-space: normal; width: max-content; max-width: calc(100% - 18px) }
+  .editor-foot { gap: 5px }
+  .editor-foot > span { min-width: 0; line-height: 1.4 }
+  .editor-foot button { white-space: normal; text-align: left }
+  .shortcuts kbd { white-space: nowrap }
+}
+
+@media (max-width: 1150px) {
+  html[lang="en"] .right-tabs > button { gap: 4px; padding-inline: 7px }
+  html[lang="en"] .statusbar { gap: 5px; padding-inline: 10px }
+  html[lang="en"] .foot-help { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+}
+@media (max-width: 925px) {
+  html[lang="en"] .modes button { padding-inline: 8px; font-size: 12.5px }
+}
+@container inspector (max-width: 410px) {
+  html[lang="en"] {
+    .panel-h { gap: 4px; padding-inline: 13px 9px }
+    .panel-h h2 { font-size: 15px }
+    .panel-h .small-primary { padding-inline: 7px }
+    .panel-h .pl-mode { font-size: 11.5px; padding-inline: 4px }
+    .nav-tabs { gap: 15px; padding-inline: 15px }
+    .nav-tabs button { gap: 4px; font-size: 12.5px }
+    .tiers { gap: 5px }
+    .tiers button { padding-inline: 8px }
+    .dimension-grid button { font-size: 12.5px; gap: 6px }
+    .bottom-actions { padding-inline: 14px; gap: 6px }
+  }
+}
+@container inspector (max-width: 375px) {
+  html[lang="en"] {
+    .panel-h:has(.small-primary:not(.task-new)) > svg { display: none }
+    .nav-tabs { gap: 12px }
+    .tiers button { padding-inline: 6px }
+    .dimension-grid button { font-size: 12px; padding-left: 8px }
+    .review-actions .primary { padding-inline: 9px }
+    .review-actions .outline-btn { padding-inline: 8px }
+    .subnav .segments button { padding-inline: 7px }
+  }
+}
+@media (max-height: 650px) {
+  .stacked .toolbar { height: 39px }
+  .stacked .editor-foot { padding-block: 3px }
+  .stacked .editor > .pl-preview { padding-block: 4px; max-height: 68px; overflow: auto }
+}
+
+/* Avoid clipped keyboard rings inside scrolling cards and segmented controls. */
+:root :is(button,summary,input,select,textarea,a[href],[role="button"],[tabindex]:not(.cm-content)):focus-visible,
+.side-search:focus-within, .cm-host:has(.cm-content:focus-visible) {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: 2px;
+  scroll-margin: 5px;
+}
+:root .side-search input:focus-visible { outline: none }
+.cm-host:has(.cm-content:focus-visible),
+:root :is(.segments,.nav-tabs,.guide-list,.health-item,.job,.review-card,.statusbar) > button:focus-visible,
+:root .panel-footer:focus-visible, :root .pdf-scroll:focus-visible { outline-offset: -3px }
+.cm-editor .cm-panel.cm-search { padding-right: 29px }
+.cm-editor .cm-panel.cm-search [name=close] { min-width: 24px; margin-right: 0 }
+.cm-editor .cm-panel.cm-search input:not([type=checkbox]) { max-width: calc(100% - 12px) }
+
+@media (prefers-contrast: more) {
+  :root {
+    --focus-width: 3px;
+    --muted: #364661;
+    --faint: #485876;
+    --rule: #79869d;
+    --rule2: #65738b;
+    --syntax-comment: #515e76;
+  }
+  html[data-theme="dark"] {
+    --ink: #fff;
+    --muted: #d3def1;
+    --faint: #bbcae3;
+    --secondary: #edf2ff;
+    --rule: #7e90ae;
+    --rule2: #aabbd4;
+    --control: #b4c3dc;
+    --syntax-comment: #c5d2e8;
+  }
+  :root :is(input:not([type=range]),textarea,select,.side-search,.outline-btn,.review-card,.health-item) {
+    border-color: var(--rule2);
+  }
+  :root :is(.side-label,.source-name,.reason,.project-button span,.editor-foot,.statusbar,
+    .statusbar > button,.card-top .dim-name,.brief,.diff-label,.tiny-head,.cm-gutters,
+    .empty p,.modal-body p:not(.tip),.provider-block .caption) { color: var(--muted) }
+  :root :is(button.chosen,button.on,button.active,button.checked) { box-shadow: inset 0 0 0 1px currentColor }
+}
+@media (forced-colors: active) {
+  :root, html[data-theme="dark"] { --focus-ring: Highlight; --focus-width: 3px }
+  .sheet, .selection-image { forced-color-adjust: none }
+  .sheet .quick, .sheet .margin-label { forced-color-adjust: auto }
+  html:root .brand .wordmark, html:root .launch .wordmark {
+    forced-color-adjust: none;
+    background: white;
+    border-radius: 4px;
+    padding: 2px 4px;
+    filter: none;
+  }
+  html:root svg.lucide { forced-color-adjust: auto }
+  html:root .switch-row input {
+    forced-color-adjust: none;
+    background: Canvas;
+    box-shadow: inset 0 0 0 1px ButtonText;
+  }
+  html:root .switch-row input::before { background: ButtonText }
+  html:root .switch-row input:checked { background: Highlight }
+  html:root .switch-row input:checked::before { background: HighlightText }
+  :root :is(.primary,.small-primary,.danger-btn,.modal,.drop,.quick,.findbar,.toast) { border: 1px solid ButtonText }
+  :root :is(button.active,button.on,button.chosen,button.checked) {
+    border: 1px solid Highlight;
+    text-decoration: underline;
+  }
+  html:root :is(.review-card.expanded,.health-item.expanded) { border-color: Highlight }
+  :root button:disabled { color: GrayText; opacity: 1 }
+  .cm-editor .cm-selectionBackground { forced-color-adjust: none; background: Highlight !important }
+  .cm-editor :is(.cm-searchMatch,.cm-target-red,.cm-target-blue) { outline: 1px solid Highlight }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}

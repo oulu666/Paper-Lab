@@ -1,0 +1,127 @@
+% Paper Lab | Interactive tutorial. All measurements are synthetic.
+% This example deliberately includes issues for review.
+\documentclass[10pt,letterpaper,twocolumn]{article}
+\usepackage[left=0.68in,right=0.68in,top=0.65in,bottom=0.78in]{geometry}
+\usepackage{graphicx,amsmath,xcolor,booktabs,caption,fontspec}
+\setmainfont[BoldFont=texgyretermes-bold.otf,ItalicFont=texgyretermes-italic.otf,BoldItalicFont=texgyretermes-bolditalic.otf]{texgyretermes-regular.otf}
+\definecolor{royal}{HTML}{2149AC}
+\definecolor{ink}{HTML}{121723}
+\definecolor{slate}{HTML}{606B81}
+\captionsetup{labelfont=bf,labelsep=period,font=small,skip=5pt}
+\setlength{\columnsep}{21pt}
+\setlength{\parindent}{1em}
+\setlength{\parskip}{1.7pt}
+\setlength{\intextsep}{8pt}
+\renewcommand{\thesection}{\textcolor{royal}{\arabic{section}}}
+\renewcommand{\thesubsection}{\textcolor{royal}{\arabic{section}.\arabic{subsection}}}
+\makeatletter
+\renewcommand\section{\@startsection{section}{1}{0pt}{-12pt}{5pt}{\large\bfseries}}
+\renewcommand\subsection{\@startsection{subsection}{2}{0pt}{-9pt}{4pt}{\normalsize\bfseries}}
+\makeatother
+\newcommand{\ruleline}{\noindent\textcolor{royal}{\rule{\linewidth}{.72pt}}}
+\newcommand{\runninghead}[1]{\noindent{\small\textcolor{slate}{\textsc{Adaptive Retrieval Routing} \hfill #1}}\par\vspace{-5pt}\ruleline\vspace{10pt}}
+\raggedbottom
+\begin{document}
+\color{ink}
+\twocolumn[{
+\begin{center}
+\vspace{2pt}
+{\fontsize{20.7}{24}\selectfont\bfseries Adaptive Retrieval Routing under Cost Constraints\par}
+\vspace{7pt}
+{\large Anonymous Authors\par}
+\vspace{5pt}
+{\small\color{slate}Paper Lab \enspace / \enspace Demonstration manuscript with synthetic data\par}
+\end{center}
+\vspace{-3pt}
+\ruleline
+\vspace{12pt}
+}]
+\noindent{\large\bfseries Abstract}\par
+\noindent
+A question with a unique answer may need only one passage.
+A question with an ambiguous name may need several.
+We introduce Adaptive Router, a policy that weighs the predicted benefit of reading another passage against its cost.
+Across two English question sets, the policy reaches \mbox{\textbf{84.6\% accuracy}} at a limit of eight passages.
+It reads four passages per question on average, half as many as a fixed policy at the same limit.
+We trace the savings to questions with strong evidence near the top of the ranking.
+
+\section{Introduction}
+A reader looking for the author of \emph{Middlemarch} can stop at a passage naming George Eliot.
+A reader looking for the river that runs through Cambridge first needs to know which Cambridge the question concerns.
+One passage can resolve the city and another can link it to the river.
+The cost of finding enough evidence depends on the question.
+
+A fixed retrieval budget treats both questions alike.
+A small budget can omit a useful clue.
+A large budget can add plausible but irrelevant names to a complete answer.
+We therefore consider both the number of passages read and the answer itself.
+
+We study this decision with the ranking held fixed.
+For each question, we decide how much of the ranked list to send to the reader.
+Figure~1 compares the two policies as the maximum depth increases.
+Table~1 reports the corresponding reading costs.
+
+\section{Method}
+We perform an estimation of query complexity in order to determine the number of passages that the reader must process.
+For a question $q$, let $A(q,k)$ denote the predicted probability of a correct answer after reading the first $k$ passages.
+We call $k$ the retrieval depth.
+Given a cost $\lambda$ per passage, Adaptive Router selects
+\begin{equation}
+ k^\star=\arg\max_{1\leq k\leq K}\left[A(q,k)-\lambda k\right].
+\end{equation}
+When several depths have the same score, we select the shortest prefix.
+The fixed policy always reads $K$ passages.
+
+\newpage
+\noindent\begin{minipage}{\columnwidth}
+\centering
+\includegraphics[width=\linewidth]{figures/accuracy.pdf}
+\captionof{figure}{Accuracy.}
+\label{fig:accuracy}
+\end{minipage}
+
+\vspace{11pt}
+\noindent\begin{minipage}{\columnwidth}
+\captionsetup{justification=raggedright,singlelinecheck=false}
+\captionof{table}{Accuracy and mean passages read per question at each depth limit. Both policies use the same ranked list.}
+\label{tab:results}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{Fixed Depth} & \multicolumn{2}{c}{Adaptive Router} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Limit $K$ & Accuracy & Read & Accuracy & Read \\
+\midrule
+1 & 71.2\% & 1.0 & 71.2\% & 1.0 \\
+2 & 76.5\% & 2.0 & 76.8\% & 1.7 \\
+4 & 80.3\% & 4.0 & 82.1\% & 2.7 \\
+6 & 82.0\% & 6.0 & 84.8\% & 3.4 \\
+8 & 82.8\% & 8.0 & \textcolor{royal}{\textbf{86.4\%}} & \textbf{4.0} \\
+\bottomrule
+\end{tabular*}
+\end{minipage}
+
+\subsection{Scoring a prefix}
+The ranker returns $K$ passage identifiers and their scores before the reader fetches any text.
+We use the score of the first passage, the gap to the next candidate when available, and the number of distinct names in the question.
+A separate calibration curve for each depth maps these features to an answer probability.
+
+The score gap is useful when a name refers to one well-known entity in the collection.
+It can mislead the policy when a rare entity shares the name of a more common one.
+We group such examples for a separate error analysis.
+
+\subsection{Choosing a cost}
+We choose the cost on a development split before comparing the two policies.
+For each candidate cost we estimate the average number of passages read.
+We retain the smallest cost for which this average meets the development budget.
+The evaluation set plays no part in this choice.
+
+The cost stays fixed when we change the limit.
+Only the set of available prefixes changes.
+This distinction lets us measure when the option of reading a longer list helps the reader.
+
+\clearpage
+\input{sections/evaluation}
+\clearpage
+\input{sections/discussion}
+\end{document}

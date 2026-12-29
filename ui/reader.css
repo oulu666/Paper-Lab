@@ -1,0 +1,28 @@
+/* Page positions and the scroll extent come from the same layout table. */
+.pdf-scroll .pages.pdf-pages{position:relative;display:block;padding:0;gap:0}
+.pdf-pages .sheet{position:absolute;background:#fff;color-scheme:light;contain:layout style}
+.pdf-pages .page-paint,.pdf-pages .page-paint canvas{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}
+.pdf-pages .page-retry{position:absolute;z-index:3;left:50%;top:18px;transform:translateX(-50%);max-width:95%;background:#fff8e7;color:#8a4704;white-space:normal}
+.pdf-pages .sheet.select-mode{touch-action:none}
+.pdf-pages .textLayer{--scale-round-x:.01px;--scale-round-y:.01px;letter-spacing:normal;word-spacing:normal;direction:ltr}
+.pdf-pages .textLayer[data-main-rotation="90"]{transform:rotate(90deg) translateY(-100%)}
+.pdf-pages .textLayer[data-main-rotation="180"]{transform:rotate(180deg) translate(-100%,-100%)}
+.pdf-pages .textLayer[data-main-rotation="270"]{transform:rotate(270deg) translateX(-100%)}
+.pdf .findbar{max-width:calc(100% - 24px)}
+.pdf .findbar small{white-space:nowrap;font-variant-numeric:tabular-nums}
+.pdf .findbar>span[role=status]{display:flex;color:var(--muted)}
+.pdf .pdf-scroll:focus-visible{outline:2px solid var(--b);outline-offset:-2px}
+.pdf .box-hint{pointer-events:none}
+.pdf .pagecount{letter-spacing:normal}
+.pdf .toolbar .tools{flex-shrink:0}
+.pdf .toolbar.pdfbar{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+@container (max-width:620px){.pdfbar .main-tools button span{display:none}}
+@container (max-width:400px){
+  .pdf .findbar{right:5px;max-width:calc(100% - 10px);gap:3px}
+  .pdf .findbar>svg,.pdfbar .divider{display:none}
+  .pdfbar .main-tools{gap:0}
+  .pdfbar .tools .icon{width:23px}
+}
+html[data-theme=dark] .pdf-pages .sheet{background:#fff}
+html[data-theme=dark] .pdf-pages .textLayer :is(span,br){color:transparent}
+html[data-theme=dark] .pdf-pages .quick{color-scheme:dark}

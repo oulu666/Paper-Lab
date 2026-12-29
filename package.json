@@ -1,0 +1,50 @@
+{
+  "name": "paper-lab-local",
+  "version": "1.2.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "main": "desktop/main.cjs",
+  "description": "本地 LaTeX 写作、校对与修订工作台",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "bench": "node bench/run.mjs --record",
+    "bench:patches": "node bench/patches.mjs --record",
+    "prepare:tex": "node scripts/prepare-tex.mjs",
+    "bench:compile": "node bench/compiler.mjs",
+    "bench:review": "node bench/review/run.mjs",
+    "test:desktop": "electron scripts/smoke.cjs",
+    "check": "tsc --noEmit",
+    "setup:electron": "node node_modules/electron/install.js",
+    "stage:win": "npm run build && node scripts/package.mjs --stage",
+    "build": "tsc --noEmit && vite build && node scripts/resources.mjs",
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs",
+    "start": "electron .",
+    "preview": "node scripts/preview.mjs",
+    "package:win": "npm run build && node scripts/package.mjs"
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.8.1",
+    "@codemirror/language": "^6.11.3",
+    "@codemirror/legacy-modes": "^6.5.1",
+    "@codemirror/search": "^6.5.11",
+    "@codemirror/state": "^6.5.2",
+    "@codemirror/view": "^6.44.5",
+    "@lezer/highlight": "^1.2.1",
+    "katex": "0.19.4",
+    "lucide-react": "^0.577.0",
+    "pdfjs-dist": "6.5.438",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "0.1.100",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.1.0",
+    "electron": "45.8.2",
+    "resedit": "^3.1.1",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.0"
+  }
+}

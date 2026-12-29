@@ -1,0 +1,73 @@
+\runninghead{Discussion}
+\noindent\begin{minipage}{\columnwidth}
+\centering
+\includegraphics[width=\linewidth]{figures/cost.pdf}
+\captionof{figure}{Retrieval cost comparison (Atlas Lab).}
+\label{fig:cost}
+\end{minipage}
+
+\subsection{Results by question set}
+The adaptive policy reads an average of 4.4 passages on the first set and 3.6 on the second set.
+Both sets have the same size, so the pooled mean is four.
+Figure~3 compares these means with the fixed depth of eight.
+
+The two rows in Table~2 yield 420 and 444 correct answers.
+Adding these counts and dividing by the total number of questions recovers the accuracy in the final row of Table~1.
+This calculation uses counts before rounding.
+
+\section{Limitations}
+The example uses two English question sets and a single ranking procedure.
+It does not model a change of language or a shift in the distribution of evidence.
+An adaptive policy may stop too early when the ranker is confident about a misleading passage.
+
+The mean cost also hides the variation across questions.
+A policy that reads four passages on average may still read all eight for many questions.
+A useful follow-up would compare the upper quantiles as well as the mean at a fixed accuracy target.
+
+\section{Conclusion}
+Adaptive routing improves accuracy on all tasks.
+In our example, the largest savings occur when the top-ranked evidence already identifies the answer.
+The remaining challenge is to identify misleading early evidence without incurring the full cost of reading every passage.
+
+\newpage
+\runninghead{Supplementary material}
+\section*{A \enspace Reproducing the example}
+The accompanying files give the aggregate values for the tutorial.
+They contain no raw questions or private labels.
+The file \texttt{data/results.csv} records the counts in Table~2.
+The depth table supplies the points in Figure~1.
+The timing table supplies the points in Figure~2.
+
+\subsection*{A.1 \enspace Reading the files}
+The first column in the results file identifies the split.
+The next two columns give the number of correct answers and the number of questions.
+The final column gives mean passages read, including incorrectly answered questions.
+
+The configuration key for the depth limit is
+
+\noindent\mbox{\texttt{adaptive\_router\_maximum\_evidence\_budget\_per\_query\_v2}}
+
+\noindent The same value applies to both policies in each row.
+Changing the limit leaves the cost per passage fixed.
+
+\subsection*{A.2 \enspace Pooled accuracy}
+For each split $s$, let $c_s$ be its number of correct answers and $n_s$ its size.
+Pooling the raw counts gives
+\begin{equation}
+ \frac{\sum_s c_s}{\sum_s n_s}
+ = \frac{420+444}{500+500}
+ = 0.864 .
+\end{equation}
+The percentages in the table are rounded to one decimal place only after this calculation.
+
+\subsection*{A.3 \enspace Matching costs}
+The fixed-depth baseline uses the same list as the adaptive policy.
+The number of passages the reader consumes is the sole decision variable in this example.
+The data dictionary~\cite{dictionary} defines the units used for each column.
+
+\begin{thebibliography}{9}
+\bibitem{protocol} Paper Lab. \emph{Retrieval example protocol}. Internal tutorial note, Section 3.1.
+\bibitem{dictionary} Paper Lab. \emph{Synthetic data dictionary}. Internal tutorial note, Appendix A.
+\end{thebibliography}
+\vfill
+{\footnotesize\color{slate}Teaching example only. No empirical claims are intended.}

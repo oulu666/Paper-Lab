@@ -1,0 +1,23 @@
+.editor.pane[hidden]{display:none}
+.editor .editor-foot{justify-content:flex-start;gap:8px;min-width:0;font-variant-numeric:tabular-nums}
+.editor .source-lines{font:inherit;color:inherit;padding:3px 5px;flex-shrink:0}
+.editor .source-count{border-left:1px solid var(--rule);padding-left:10px}
+.editor .source-hint{white-space:nowrap;margin-left:auto}
+.editor .editor-foot button.blue{margin-left:auto}
+.editor .cm-goto-line form{display:flex;align-items:center;gap:8px}
+.editor .cm-goto-line label{min-width:0;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.editor .cm-goto-line input.cm-textfield{max-width:125px;padding:3px 6px}
+.editor .cm-panels{max-height:50%;overflow:auto}
+@container (max-width:575px){
+  .editor .source-hint{display:none}
+}
+@container (max-width:400px){
+  .editor .source-locate span{display:none}
+  .editor .editor-foot{padding:5px 7px;gap:4px}
+  .editor .source-count{padding-left:6px}
+  .editor .editor-foot button.blue{padding:5px;font-size:12px}
+}
+@container (max-width:310px){
+  .editor .source-count{display:none}
+  .editor .editor-foot button.blue svg{display:none}
+}

@@ -1,0 +1,74 @@
+/* All equation fonts are shipped in the application. Scope overrides to the reading surfaces. */
+.pl-reading,.pl-original{overflow-wrap:anywhere;word-break:normal}
+.pl-reading{font-family:Inter,"Segoe UI","Microsoft YaHei UI","Microsoft YaHei","Cambria Math","Segoe UI Symbol",sans-serif}
+.pl-original{font:normal .96em/1.7 var(--mono);white-space:pre-wrap}
+.pl-reading .pl-strong{font-weight:650}
+.pl-em{font-style:italic}
+.pl-under{text-decoration:underline}
+.pl-strike{text-decoration:line-through}
+.pl-smallcaps{font-variant:small-caps;letter-spacing:.025em;font-weight:550}
+.pl-stack{display:inline-block;max-width:100%;text-align:center;vertical-align:middle;line-height:1.3;white-space:pre-line}
+.pl-literal,.pl-identifier,.pl-ref,.pl-missing{border-radius:4px;box-decoration-break:clone;-webkit-box-decoration-break:clone;white-space:normal}
+.pl-literal,.pl-identifier,.pl-missing{font-family:var(--mono);font-size:.94em;background:#64749310;color:inherit;padding:1px 3px;overflow-wrap:anywhere}
+.pl-literal{white-space:pre-wrap}
+.pl-identifier{color:#415981}
+.pl-ref{color:#264996;font-variant-numeric:tabular-nums}
+.pl-missing{display:inline-block;max-width:100%;vertical-align:baseline;color:#845111;font:500 .92em/1.6 "Segoe UI","Microsoft YaHei UI",sans-serif;background:#fff2d9;padding:1px 5px;border:1px solid #f1d9aa}
+.pl-reading button.pl-missing{min-height:0;cursor:help;white-space:normal;overflow-wrap:anywhere}
+.pl-reading button.pl-missing:hover{background:#ffeac1;color:#754302}
+.pl-reading .pl-ref-note{border-radius:13px;background:white;color:#344667;padding:14px 19px 19px;box-shadow:0 12px 48px #15295633;border:1px solid #dce4f0;width:min(405px,90vw);max-height:78vh;overflow:auto;white-space:normal;text-align:left;user-select:text;font:14px/1.85 "Segoe UI","Microsoft YaHei UI",sans-serif}
+.pl-ref-note>.row{margin-bottom:10px;color:#243858}
+.pl-ref-note code{overflow-wrap:anywhere;background:#f0f4fb;color:#304b78;font:13px/1.7 var(--mono);padding:1px 4px;margin:0 3px;border-radius:4px}
+.pl-ref-note>code{display:block;margin:0 0 9px;padding:5px 10px}
+.pl-mode{font-size:12px;color:#365ca8;gap:4px;min-height:25px;padding:4px 6px}
+.pl-mode svg.lucide{height:14px;width:14px}
+.pl-mode.raw{background:var(--soft)}
+.pl-reading .pl-formula{
+  font:inherit;color:inherit;vertical-align:middle;display:inline-block;max-width:calc(100% - .11em);min-width:0;min-height:0;
+  white-space:nowrap;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;padding:1px 0;margin:0 .055em;
+  border-radius:3px;text-align:left;scrollbar-width:none;scrollbar-color:#ced6e8 transparent;user-select:text
+}
+.pl-reading button.pl-formula{cursor:zoom-in}
+.pl-reading button.pl-formula:hover{color:inherit;background:rgba(68,110,214,.09)}
+.pl-formula-content{display:block;width:max-content;padding:.13em .16em;line-height:normal}
+.pl-reading .pl-display{display:block;margin:.45em 0 .55em;width:100%;max-width:100%;padding:5px 0;scrollbar-width:thin}
+.pl-display .pl-formula-content{text-align:center;padding:.18em .2em;margin-inline:auto}
+.pl-reading button.pl-wide::after{content:attr(data-hint);display:block;position:sticky;left:0;width:100%;font:11px/1.6 "Segoe UI","Microsoft YaHei UI",sans-serif;white-space:normal;text-align:center;margin-top:5px;opacity:.86}
+.pl-reading .katex-display,.pl-large-math .katex-display{margin:0}
+.pl-reading .katex,.pl-large-math .katex{font-size:1.12em;color:inherit;white-space:nowrap;text-indent:0;word-break:normal;overflow-wrap:normal}
+.pl-reading .katex *,.pl-large-math .katex *{box-sizing:content-box}
+.pl-reading .katex .cjk_fallback,.pl-large-math .katex .cjk_fallback{font-family:"Microsoft YaHei","Microsoft YaHei UI","SimSun",sans-serif}
+.pl-compact .pl-formula{vertical-align:middle;max-width:100%;margin:0}
+.ellip .pl-compact,.ellip .pl-compact .pl-original,.ellip .pl-original{white-space:nowrap}
+.ellip .pl-compact .pl-formula{overflow:hidden;max-height:3.5em}
+.diff>.pl-excerpt{background:#f4f7fc;color:#334761;border-left:2px solid #9eb6e3}
+.diff>div>.pl-body{min-width:0;flex:1;line-height:1.84;font:13px/1.84 "Segoe UI","Microsoft YaHei UI",sans-serif;white-space:pre-wrap}
+.diff>div>.pl-body .pl-original{font-size:1em}
+.diff>div>.pl-body .pl-ref{color:inherit}
+.diff>div>.pl-body .pl-literal{font-size:.94em;background:#00000008}
+.pl-preview{font:13px/1.8 "Segoe UI","Microsoft YaHei UI",sans-serif;overflow-wrap:anywhere;white-space:pre-wrap;min-width:0;background:#f5f8fe;border:1px solid #e1e8f6;color:#2b4168;border-radius:7px;margin:8px 0;padding:7px 10px;user-select:text}
+.pl-preview>small{display:block;line-height:1.5;color:#6a7f9f;font-size:11.5px;font-weight:550;margin-bottom:3px}
+.pl-preview>div{max-width:100%;max-height:144px;overflow:auto}
+.editor>.pl-preview{margin:0;border:0;border-top:1px solid var(--rule);border-radius:0;padding:8px 15px;flex:none}
+.editor>.pl-preview>div{max-height:108px}
+dialog.pl-formula-dialog{width:min(960px,90vw);max-width:95vw;max-height:86vh;overflow:auto;border:1px solid #dae3f3;border-radius:15px;padding:0 20px 18px;box-shadow:0 18px 80px #0d214135;color:var(--ink)}
+.pl-formula-dialog::backdrop{background:rgba(15,27,55,.36)}
+.pl-dialog-bar{height:55px;gap:8px;color:var(--deep)}
+.pl-size{gap:1px;margin-right:10px;border-radius:7px;background:#f2f5fb}
+.pl-size button{font-size:12px;padding:4px 8px;color:#385781;min-height:28px}
+.pl-size button[aria-pressed=true]{color:var(--deep)}
+.pl-size button:hover{background:#e5edff}
+.pl-size svg.lucide{width:14px;height:14px}
+.pl-dialog-source{flex-wrap:wrap;font-size:12px;margin:10px 0 5px}
+.pl-large-math{display:flex;align-items:safe center;justify-content:safe center;overflow:auto;max-height:48vh;min-height:105px;border:1px solid #e1e8f6;background:#f6f8fd;color:#1b304e;border-radius:10px;font-size:21px;padding:22px;user-select:text}
+.pl-large-math>span{flex-shrink:0;padding:0}
+.pl-formula-dialog textarea{font:13px/1.65 var(--mono);resize:vertical;white-space:pre-wrap}
+.pl-formula-dialog .pl-dialog-source .blue{font-size:12px}
+@media(max-width:440px){
+  dialog.pl-formula-dialog{padding:0 12px 12px}
+  .pl-formula-dialog .pl-dialog-bar{height:auto;flex-wrap:wrap;padding:8px 0 12px}
+  .pl-formula-dialog .pl-size{order:1;justify-content:center;width:100%;margin:0}
+  .pl-formula-dialog .pl-large-math{padding:10px}
+  .pl-formula-dialog .pl-dialog-source .blue{margin-left:auto;white-space:normal}
+}
+@container inspector (max-width:370px){.inspector .panel-h{gap:4px;padding-left:13px;padding-right:9px}.pl-mode{padding:3px 4px;font-size:11.5px}.panel-h .small-primary{padding:5px 7px}}

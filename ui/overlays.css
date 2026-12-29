@@ -1,0 +1,30 @@
+dialog.pl-overlay{border:1px solid var(--rule);border-radius:17px;box-shadow:0 26px 90px #1226493b;padding:0;background:var(--surface,#fff);color:var(--ink);max-height:90vh}
+.pl-overlay::backdrop{background:rgb(13 23 41/.32);backdrop-filter:blur(2px)}
+.command-menu{width:min(590px,90vw);margin-top:11vh}
+.command-input{height:65px;padding:12px 16px;border-bottom:1px solid var(--rule)}
+.command-input>svg{width:21px;height:21px;color:var(--b)}
+.command-input input,.command-input input:focus{box-shadow:none;background:none;border:0;flex:1;font-size:16px;color:var(--ink)}
+.command-list{padding:8px;overflow:auto;max-height:min(53vh,440px)}
+.command-list button{height:40px;width:100%;text-align:left;gap:11px;font-size:14px;padding:6px 13px;color:var(--ink)}
+.command-list button svg{color:var(--muted)}
+.command-list button[aria-selected=true]{color:var(--deep);background:var(--soft)}
+.command-list button[aria-selected=true] svg{color:inherit}
+.command-list p{padding:28px;text-align:center;color:var(--muted)}
+.command-list kbd{color:var(--muted);font:12px var(--mono)}
+.command-footer{padding:10px 20px;border-top:1px solid var(--rule);font-size:12px;color:var(--muted)}
+.command-footer svg{width:14px;height:14px}
+.command-footer svg:nth-of-type(3){margin-left:12px}
+dialog.restore-draft{width:min(520px,90vw);padding:24px;overflow:auto}
+.restore-draft p{font-size:14px;line-height:1.65;margin:12px 0;color:var(--ink)}
+.restore-draft .row>svg{color:var(--b)}
+.restore-draft .draft-items{padding:8px 13px;background:var(--bg);border-radius:9px;max-height:27vh;overflow:auto}
+.draft-items .row{font-size:12px;min-height:30px}
+.draft-items span{font-size:13px}
+.restore-draft .actions{margin-top:20px}
+.workstage,.workstage>.app{width:100%;height:100%}
+.workstage[inert]{pointer-events:none}
+html[data-theme="dark"] .pl-overlay .command-list button:hover,
+html[data-theme="dark"] .pl-overlay .outline-btn:hover{background:var(--raised);color:var(--ink)}
+html[data-theme="dark"] .pl-overlay .outline-btn{background:var(--field);border-color:var(--rule2);color:var(--ink)}
+.pl-overlay .actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.command-list button[aria-selected="true"]:hover{background:var(--soft)}

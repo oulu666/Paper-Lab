@@ -1,8 +1,8 @@
 import {expertText} from '../core/guideText.mjs'
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {Archive,ArrowLeft,ArrowRight,BookOpen,Check,ChevronRight,CircleStop,Cloud,FileText,GitBranch,History,Inbox,ListChecks,LoaderCircle,MessageCircle,Monitor,Paperclip,Pencil,Plus,RefreshCw,RotateCcw,Scan,SearchCheck,SendHorizontal,Settings2,SquarePen,TextSelect,Undo2,Users,X} from 'lucide-react'
-import {PanelHeader,Empty,Anchor,RefreshJobs,ProviderPicker,Status,ToolTab,useStudio,symbols,jobSource} from './shared'
-import {dimensions,experts,providers,failedProofDimensions,gptModel,modelWaitMinutes} from '../core/guides.mjs'
+import {PanelHeader,Empty,Anchor,RefreshJobs,ProviderPicker,Status,ToolTab,useStudio,symbols,jobSource,providerName,modelIssue,localEndpoint} from './shared'
+import {dimensions,experts,failedProofDimensions,modelWaitMinutes} from '../core/guides.mjs'
 import {manuscriptScope,bibliographyRanges,dataSampleFiles} from '../core/dataScope.mjs'
 import type {Job,Dim} from './types'
 import {activeJob,timeStr} from './types'
@@ -18,22 +18,7 @@ const stopped=(j:Job)=>j.status==='failed'||j.status==='cancelled'
 const answer=(j:Job)=>j.status==='done'&&j.summary?j.summary:stageText(j.summary||j.stage||'')
 const taskDate=(ms:number)=>new Date(ms).toLocaleString(language()==='zh'?'zh-CN':'en-GB',{dateStyle:'medium',timeStyle:'short'})
 
-export function useModelIssue(){
- const {project,provider,models,model}=useStudio()
- if(provider==='ollama'){
-   if(!models.length)return t('请启动本机 Ollama，安装一个本地模型，再点“重新检测”。可在终端运行 ollama list 核对模型。','Start Ollama, install a local model and check again. Run ollama list in a terminal to see installed models.')
-   if(model&&!models.includes(model))return t('未找到所选模型。请在上方选择已安装的模型，或启动相应服务后重新检测。','This model is unavailable. Choose an installed model above or start its service and check again.')
- }else if(provider==='agy'){
-   if(!project.available.agy)return t('请在本机安装并登录 Antigravity，确认终端能运行 agy，再重新检测。','Install Antigravity and sign in. Check that agy runs in a terminal, then check again.')
- }else{
-   if(!project.available[provider]||project.codexAuth==='missing')return t('请在本机安装 Codex 命令行，在终端运行 codex login 完成登录，再点“重新检测”。','Install the Codex CLI on this computer. Run codex login in a terminal, sign in and check again.')
-   if(project.codexAuth==='signed-out')return t('请在本机终端运行 codex login，完成登录后重新检测。','Run codex login in a terminal on this computer, then check again.')
-   if(provider==='gpt'){
-     try{gptModel(model)}catch{return t('请填写以 gpt- 开头的有效模型 ID，或留空使用默认模型。','Enter a valid model ID starting with gpt- or clear the field for the default.')}
-   }
- }
- return ''
-}
+export function useModelIssue(){return modelIssue(useStudio())}
 
 function ModelHelp({issue}:{issue:string}){
  const {probe,openModal,setPanel}=useStudio()
@@ -69,8 +54,10 @@ function useScope(dims?:string[],attached=false){
  const includeData=settings.sendData&&(!proof||dims.includes('data'))
  const samples:string[]=useMemo(()=>includeData&&scope?dataSampleFiles(source,entry,scope):[],[source,entry,scope,includeData])
  const drafts=[...names,...samples].some(f=>dirty&&Object.hasOwn(dirty,f))
- const remote=provider!=='ollama'
- const destination=provider==='gpt'?t('GPT（通过本机 Codex）','GPT via Codex'):providers[provider]
+ const api=provider==='lmstudio'
+ const remote=provider!=='ollama'&&!api
+ const includeImage=settings.sendImage&&!api&&provider!=='dsh'
+ const destination=api?localEndpoint(settings.localPort):provider==='gpt'?t('GPT（通过本机 Codex）','GPT via Codex'):providerName(provider)
  const context=sel?
    sel.kind==='box'?t('框选区域对应的源码行','source lines mapped to the PDF region'):
    sel.kind==='text'?t('所选 PDF 文字及对应源码片段','selected PDF text and matching source'):
@@ -86,25 +73,26 @@ function useScope(dims?:string[],attached=false){
    if(attached)parts.push(t('所附参照文献的文字摘录','extracts from the attached reference'))
  }else{
    parts.unshift(t('修改要求','your instructions'))
-   if(sel?.imageData&&settings.sendImage)parts.push(remote?t('选区截图','selection screenshot'):t('选区截图（模型支持时）','selection screenshot if supported'))
+   if(sel?.imageData&&includeImage)parts.push(remote?t('选区截图','selection screenshot'):t('选区截图（模型支持时）','selection screenshot if supported'))
    if(prior&&project.jobs.some(j=>j.id===prior&&j.provider!=='local'))parts.push(t('上一轮要求、摘要和建议摘录','excerpts from the previous request, summary and suggestions'))
  }
  if(samples.length)parts.push(t(`${samples.length} 份 CSV / TSV 摘录`,`extracts from ${samples.length} CSV / TSV file${samples.length===1?'':'s'}`))
  const note=[
    drafts?t('含未保存的编辑。','Includes unsaved edits.'):'',
-   sel?.imageData&&!settings.sendImage?t('截图未附加。','Screenshot excluded.'):'',
+   sel?.imageData&&!includeImage?t('截图未附加。','Screenshot excluded.'):'',
+   api?t('本机服务可能将内容转发至云端。','The local service may forward content to the cloud.'):'',
    !sel&&!samples.length?t('未附加 CSV / TSV 摘录。','No CSV / TSV extracts.'):''
  ].filter(Boolean).join(' ')
- return {remote,destination,names,samples,description:language()==='en'?new Intl.ListFormat('en').format(parts):join(parts),note}
+ return {remote,api,includeImage,destination,names,samples,description:language()==='en'?new Intl.ListFormat('en').format(parts):join(parts),note}
 }
 
 function Scope({info,count=1}:{info:ReturnType<typeof useScope>;count?:number}){
- const {remote,destination,names,samples,description,note}=info
+ const {remote,api,destination,names,samples,description,note}=info
  const {openModal}=useStudio()
  return <section className="task-scope">
    <div className="row">
      {remote?<Cloud/>:<Monitor/>}
-     <b className="flex">{remote?t('联网发送给 ','Send to '):t('本机处理 · ','On this device · ')}{destination}</b>
+     <b className="flex">{api?t('本机 API · ','Local API · '):remote?t('联网发送给 ','Send to '):t('本机处理 · ','On this device · ')}{destination}</b>
      <span>{t(`${count} 次调用`,`${count} request${count===1?'':'s'}`)}</span>
    </div>
    {count?<><p>{t('','Includes ')}{description}{t('。','.')} {note}</p>
@@ -228,7 +216,7 @@ function JobList({jobs,archive,setArchive,proof=false}:{jobs:Job[];archive:boole
 }
 
 function Composer({onSent}:{onSent:()=>void}){
- const {selection,setSelection,prior,setPrior,project,settings,dirty,prompt,setPrompt,provider,model,effort,run,notice,build,files}=useStudio()
+ const {selection,setSelection,prior,setPrior,project,dirty,prompt,setPrompt,provider,model,effort,run,notice,build,files}=useStudio()
  const [sending,setSending]=useState(false)
  const box=selection?.box
  const input=useRef<HTMLTextAreaElement>(null)
@@ -249,14 +237,15 @@ function Composer({onSent}:{onSent:()=>void}){
    if(blocked)return
    setSending(true)
    try{
-     if(info.remote){
+     if(info.remote||info.api){
        const data=info.samples.length?t(`数据文件包括 ${join(info.samples)}。`,`Data files include ${join(info.samples)}. `):''
-       const message=t(`将通过网络向 ${info.destination} 发送${info.description}。${data}${info.note}本次调用可能消耗账号额度。建议需经你确认后才会合入。`,
-         `This request sends ${info.description} to ${info.destination} over the network. ${data}${info.note} It may use your account quota. You decide which suggestions to apply.`)
+       const route=info.api?t('向本机接口 ','to the local API '):t('通过网络向 ','over the network to ')
+       const message=t(`将${route}${info.destination} 发送${info.description}。${data}${info.note}本次调用可能消耗账号额度。建议需经你确认后才会合入。`,
+         `This request sends ${info.description} ${route}${info.destination}. ${data}${info.note} It may use your account quota. You decide which suggestions to apply.`)
        if(!await notice(message))return
      }
      const {imageData,...where}=selection||{}
-     const id=await run('job',{type:'revision',provider,model,effort,prompt,priorId:prior,selection:selection?where:null,image:settings.sendImage?imageData:undefined,drafts:dirty})
+     const id=await run('job',{type:'revision',provider,model,effort,prompt,priorId:prior,selection:selection?where:null,image:info.includeImage?imageData:undefined,drafts:dirty})
      if(id){setPrompt('');setPrior('');setSelection(null);onSent()}
    }finally{setSending(false)}
  }
@@ -279,7 +268,7 @@ function Composer({onSent}:{onSent:()=>void}){
    {issue&&<ModelHelp issue={issue}/>}
    <Scope info={info}/>
    <div className="row task-row task-submit"><span className="sub">{t('Ctrl + Enter 发送','Ctrl + Enter to send')}</span><div className="flex"/>
-     <button className="primary" disabled={blocked} onClick={()=>void submit()}>{sending?<LoaderCircle className="spin"/>:<SendHorizontal/>}{sending?t('提交中','Submitting…'):t('发给 ','Send to ')+providers[provider]}</button>
+     <button className="primary" disabled={blocked} onClick={()=>void submit()}>{sending?<LoaderCircle className="spin"/>:<SendHorizontal/>}{sending?t('提交中','Submitting…'):t('发给 ','Send to ')+(info.api?t('本机 API','local API'):providerName(provider))}</button>
    </div>
  </div>
 }

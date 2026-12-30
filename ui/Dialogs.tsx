@@ -1,15 +1,16 @@
 import {useEffect,useId,useLayoutEffect,useRef,useState,type KeyboardEvent} from 'react'
-import {Check,Keyboard,RefreshCw,RotateCcw,ShieldCheck,X} from 'lucide-react'
-import {useStudio,codexStatus,type ModalState} from './shared'
+import {Check,CircleAlert,Copy,ExternalLink,Keyboard,LoaderCircle,PlugZap,RefreshCw,RotateCcw,ShieldCheck,X} from 'lucide-react'
+import {useStudio,codexStatus,detectedLocalModels,localEndpoint,providerName,type ModalState} from './shared'
 import {MathText} from './MathText'
 import {guideLines} from '../core/readable.mjs'
-import {providers,settingsFor,experts,defaultGPT,modelWaitMinutes} from '../core/guides.mjs'
+import {providers,settingsFor,experts,defaultGPT,defaultDSH,modelWaitMinutes} from '../core/guides.mjs'
 import {guideText,expertText,dimensionTitle} from '../core/guideText.mjs'
 import {language,setLanguage,theme,setTheme,t,type Language,type Theme} from './locale'
 import {englishMessage} from './messages'
 import type {Provider,Settings} from './types'
 import {version} from '../package.json'
 import './dialogs.css'
+import './connections.css'
 
 type SettingsTab='core'|'models'|'edit'
 type SettingsForm={s:Settings;change:(patch:Partial<Settings>)=>void}
@@ -91,72 +92,252 @@ function ProjectSettings({s,change,entry,setEntry,lang,setLang,appearance,setApp
  </>
 }
 
+type ConnectionReply={ok:boolean;elapsedMs:number;model?:string;error?:string}
+type ConnectionFeedback={state:'success'|'error'|'cancelled';text:string}
+const validPort=(port:number)=>Number.isInteger(port)&&port>=1024&&port<=65535
+
+const resemblesKey=(value:string)=>/(?:^|[/:=\s])(?:sk[-_]|bearer[-_\s]|gh[pousr]_|github_pat_|hf_|api[-_]?key[-_]|(?:xai-|AIza)[a-z0-9_-]{20,})/i.test(value)
+
+function SetupCommand({text}:{text:string}){
+ const command=useRef<HTMLElement>(null)
+ const [copied,setCopied]=useState<'ready'|'copied'|'manual'>('ready')
+ async function copy(){
+  try{
+   await navigator.clipboard.writeText(text)
+   setCopied('copied')
+  }catch{
+   const element=command.current,selection=window.getSelection()
+   if(element&&selection){
+    const range=document.createRange()
+    range.selectNodeContents(element)
+    selection.removeAllRanges()
+    selection.addRange(range)
+   }
+   setCopied('manual')
+  }
+ }
+ const label=copied==='copied'?t('已复制','Copied'):copied==='manual'?t('请按 Ctrl+C','Press Ctrl+C'):t('复制命令','Copy command')
+ return <span className="connection-command">
+  <code ref={command}>{text}</code>
+  <button type="button" className="blue" aria-label={label+' '+text} title={label} onClick={()=>void copy()}>
+   {copied==='copied'?<Check aria-hidden="true"/>:<Copy aria-hidden="true"/>}
+   <span role="status">{copied==='ready'?'':label}</span>
+  </button>
+ </span>
+}
+
 function ModelSetup({provider}:{provider:Provider}){
  const {project,models}=useStudio()
  const {available,codexAuth}=project
+ if(provider==='dsh')return <>
+  {!available.dsh&&t('请先安装 DeepSeek Harness，再点击“刷新检测”。','Install DeepSeek Harness and refresh the list. ')}
+  {t('在本机 DeepSeek Harness 登录，再点“用样文测试”确认命令行也已授权。留空模型 ID 使用 '+defaultDSH+'，也可填 deepseek-v4-pro。','Sign in to DeepSeek Harness on this computer. Test with a sample to verify CLI access. A blank ID selects '+defaultDSH+'. You can also enter deepseek-v4-pro.')}
+ </>
+ if(provider==='lmstudio')return t('在 LM Studio 或兼容 OpenAI 的服务中加载模型，启动本地服务器，再检测端口。留空 ID 使用首个模型。若服务不提供列表，可直接输入模型 ID。本机服务可能向云端转发请求。','Start LM Studio or a compatible local OpenAI server, load a model and check the port. A blank ID uses the first model. If no list is available, type an ID. The local server may forward requests to the cloud.')
  if(provider==='ollama')return models.length?
   t('留空时使用第一个本地模型 '+models[0]+'。纯文本模型会跳过截图。','Leave the ID blank to use the first local model, '+models[0]+'. Text-only models skip screenshots.'):
-  t('请先启动本机 Ollama 并安装一个本地模型，再点击“刷新检测”。','Start Ollama on this device and install a local model, then refresh the list.')
- if(provider==='agy')return t('请安装 Antigravity 命令行工具 agy 并登录。此处仅检测工具是否存在。','Install the Antigravity CLI (agy) and sign in. This check only detects the tool.')
- if(!available.codex||codexAuth==='missing')return <>{t('GPT 和 Codex 都需要本机 Codex CLI。安装后在终端运行 ','GPT and Codex require the Codex CLI. Install it, run ')}<code>codex login</code>{t('，登录完成后点击“刷新检测”。',' in a terminal, sign in, then refresh the list.')}</>
- if(codexAuth==='signed-out')return <>{t('在终端运行 ','Run ')}<code>codex login</code>{t('，按提示登录后点击“刷新检测”。请勿在模型 ID 中粘贴密钥。',' in a terminal, follow the sign-in steps, then refresh the list. Keep keys out of the model ID fields.')}</>
- if(codexAuth==='unknown')return <>{t('在终端运行 ','Run ')}<code>codex login status</code>{t(' 查看登录状态。如未登录，请先运行 ',' in a terminal. If signed out, run ')}<code>codex login</code>{t('，再点击“刷新检测”。',', then refresh the list.')}</>
+  t('请在 Ollama 中安装并启动本地模型，再点击“刷新检测”。','Start Ollama on this device and install a local model, then refresh the list.')
+ if(provider==='agy')return t('请安装 Antigravity 命令行工具 agy 并登录。用样文测试可确认能否调用模型。','Install the Antigravity CLI (agy) and sign in. Test with a sample to confirm model access.')
+ if(!available.codex||codexAuth==='missing')return <>
+  {t('请在本机安装 Codex CLI。在 PowerShell 中运行 ','Install the Codex CLI on this computer. In PowerShell, run ')}
+  <SetupCommand text="codex login"/>
+  {t('，按提示登录后点击“刷新检测”。仅登录 ChatGPT 桌面应用可能无法直接调用命令行。',' and follow the sign-in prompts. Then refresh. The ChatGPT desktop app may use a separate sign-in.')}
+ </>
+ if(codexAuth==='signed-out')return <>
+  {t('已找到 Codex。请在 PowerShell 中运行 ','Codex was found. In PowerShell, run ')}
+  <SetupCommand text="codex login"/>
+  {t('，按提示完成登录。返回此处点击“刷新检测”，再用样文测试。',' and sign in when prompted. Return here, refresh and test with a sample.')}
+ </>
+ if(codexAuth==='unknown')return <>
+  {t('可在 PowerShell 中运行 ','In PowerShell, run ')}<SetupCommand text="codex login status"/>
+  {t(' 查看登录状态。如未登录，请先运行 ',' to check your sign-in. If signed out, run ')}<SetupCommand text="codex login"/>
+  {t('，再点击“刷新检测”。',', then refresh.')}
+ </>
  if(!codexAuth)return t('正在检查本机 Codex 的登录状态…','Checking the local Codex sign-in…')
- return t('GPT 使用本机 Codex 的账号和额度，默认指定 '+defaultGPT+'。选择 Codex 并清空模型 ID 可沿用命令行配置。',
-  'GPT uses your Codex account and quota. The default model is '+defaultGPT+'. Choose Codex and leave its ID blank to use your CLI configuration.')
+ return provider==='gpt'?
+  t('GPT 使用本机 Codex 的账号和额度。留空模型 ID 使用 '+defaultGPT+'。如需沿用命令行配置，请选择 Codex。','GPT uses your Codex account and quota. A blank ID selects '+defaultGPT+'. Choose Codex to follow your CLI configuration.'):
+  t('使用本机 Codex 的账号和额度。留空模型 ID 可沿用命令行配置。','Use your Codex account and quota. Leave the model ID blank to follow your CLI configuration.')
 }
 
-function ModelSettings({s,change}:SettingsForm){
- const {project,models,probe,report}=useStudio()
- const [checking,setChecking]=useState(false)
- const minutes=modelWaitMinutes(s.provider,s.effort)
- const ollamaList=useId()
- async function refresh(){
-  if(checking)return
-  setChecking(true)
-  try{await probe()}catch(e){report(e)}finally{setChecking(false)}
+function ModelSettings({s,change,testing,setTesting}:SettingsForm & {testing:boolean;setTesting:(v:boolean)=>void}){
+ const {project,settings,models,probe,run,report}=useStudio()
+ const [checking,setChecking]=useState<'all'|'lmstudio'|null>(null)
+ const [feedback,setFeedback]=useState<ConnectionFeedback>()
+ const [cancelling,setCancelling]=useState(false)
+ const [rejected,setRejected]=useState(false)
+ const active=useRef<{requestId:string;cancelled:boolean}|null>(null)
+ const feedbackRef=useRef<HTMLElement>(null)
+ const key=useId(),{provider,localPort=1234}=s
+ const local=provider==='lmstudio'
+ const portOK=validPort(localPort)
+ const localModels=detectedLocalModels(project,localPort)
+ const choices=local?localModels:provider==='ollama'?models:[]
+ const minutes=modelWaitMinutes(provider,s.effort)
+ const effort=provider==='gpt'||provider==='codex'||provider==='agy'
+ const placeholder=provider==='gpt'?defaultGPT:provider==='codex'?t('跟随本机 Codex','Use Codex defaults'):provider==='dsh'?defaultDSH:choices[0]||t('使用默认模型','Use default model')
+ const model=s.models[provider]||''
+ const tool=t('默认处理工具','Default tool')
+ const sample=t('仅翻译内置短句，不发送论文。测试可能使用账号额度。','The test translates a built-in sentence without sending your manuscript. It may use account quota.')
+ async function refresh(portOnly=false){
+  if(checking||testing||(portOnly&&!portOK))return
+  setChecking(portOnly?'lmstudio':'all')
+  setFeedback(undefined)
+  try{
+   if(!portOnly)await probe()
+   if(portOnly||(local&&portOK&&localPort!==settings.localPort))await probe('lmstudio',localPort)
+  }catch(e){report(e)}finally{setChecking(null)}
  }
- useEffect(()=>{void refresh()},[])
+ useEffect(()=>{
+  void refresh()
+  return ()=>{
+   const pending=active.current
+   if(!pending)return
+   active.current=null
+   setTesting(false)
+   if(!pending.cancelled)void run('cancelConnectionTest',{requestId:pending.requestId}).catch(()=>{})
+  }
+ },[])
+
+ useLayoutEffect(()=>{if(feedback)feedbackRef.current?.scrollIntoView({block:'nearest'})},[feedback])
+ function selectProvider(next:Provider){
+  if(provider===next||testing)return
+  setFeedback(undefined)
+  setRejected(false)
+  change({provider:next,localPort:portOK?localPort:settings.localPort||1234})
+ }
+ function editModel(value:string){
+  setFeedback(undefined)
+  const secret=resemblesKey(value)
+  setRejected(secret)
+  if(!secret)change({models:{...s.models,[provider]:value}})
+ }
+ async function test(){
+  if(active.current||testing||rejected||(local&&!portOK))return
+  const requestId=crypto.randomUUID()
+  const pending={requestId,cancelled:false}
+  active.current=pending
+  setFeedback(undefined)
+  setTesting(true)
+  try{
+   const result:ConnectionReply|null=await run('testConnection',{provider,model:model.trim(),localPort,requestId})
+   if(pending.cancelled||active.current!==pending)return
+   if(result?.ok){
+    const duration=t((result.elapsedMs/1000).toFixed(1)+' 秒',(result.elapsedMs/1000).toFixed(1)+' s')
+    setFeedback({state:'success',text:[t('测试成功','Test passed'),result.model||providerName(provider),duration].join(' · ')})
+   }else{
+    const reason=result?.error
+    setFeedback({state:'error',text:reason?t(reason,englishMessage(reason)):t('连接测试失败，请检查所选工具的配置。','Connection test failed. Check the selected tool’s configuration.')})
+   }
+  }catch{
+   if(!pending.cancelled&&active.current===pending)setFeedback({state:'error',text:t('无法完成连接测试，请重试。','Could not complete the connection test. Try again.')})
+  }finally{
+   if(!pending.cancelled&&active.current===pending){
+    active.current=null
+    setTesting(false)
+   }
+  }
+ }
+ async function cancel(){
+  const pending=active.current
+  if(!pending||pending.cancelled)return
+  pending.cancelled=true
+  setCancelling(true)
+  const stopped=await run('cancelConnectionTest',{requestId:pending.requestId}).catch(()=>null)
+  if(active.current!==pending)return
+  active.current=null
+  setCancelling(false)
+  setTesting(false)
+  setFeedback(stopped?{state:'cancelled',text:t('已请求取消测试','Cancellation requested')}:{state:'error',text:t('无法确认取消，测试可能已结束。','Could not confirm cancellation. The test may have finished.')})
+ }
+ function card(id:Provider){
+  const codex=id==='codex'||id==='gpt'
+  const list=id==='ollama'?models:id==='lmstudio'?localModels:undefined
+  const ready=codex?project.available.codex&&['chatgpt','authenticated'].includes(project.codexAuth||''):list?list.length>0:project.available[id]
+  const count=list?.length||0
+  const status=codex?codexStatus(project):list?
+    count?t(count+' 个模型',count+(count===1?' model':' models')):
+     id==='lmstudio'&&project.localPort!==localPort?t('尚未检测端口','Port not checked'):t('未检测到模型','No models found'):
+    ready?t('已检测到命令行','CLI detected'):t('未检测到命令行','CLI not found')
+  return <button type="button" key={id} className="connection-provider" data-provider={id} aria-pressed={provider===id} onClick={()=>selectProvider(id)}>
+   <b>{providerName(id)}</b>
+   <span className={'status-txt'+(ready?' good':'')}>{status}</span>
+   {provider===id&&<Check aria-hidden="true"/>}
+  </button>
+ }
  return <>
-  <div className="row">
-   <b>{t('本机工具','Local tools')}</b><div className="flex"/>
-   <button onClick={()=>void refresh()} disabled={checking}><RefreshCw className={checking?'spin':''}/>{checking?t('检测中…','Checking…'):t('刷新检测','Refresh')}</button>
-  </div>
-  <div className="tool-list" aria-busy={checking}>
-   {Object.entries(providers).map(([k,v])=>{
-    const id=k as Provider
-    const codex=k==='codex'||k==='gpt'
-    const ready=codex?project.available.codex&&['chatgpt','authenticated'].includes(project.codexAuth||''):k==='ollama'?models.length>0:project.available[k]
-    const status=codex?codexStatus(project):k==='ollama'?(models.length?t(models.length+' 个本地模型',models.length+(models.length===1?' local model':' local models')):t('未检测到本地模型','No local models')):ready?t('已检测到','Detected'):t('未检测到','Not found')
-    const placeholder=k==='gpt'?defaultGPT:k==='codex'?t('跟随本机 Codex','Use Codex defaults'):t('默认模型 ID','Default model ID')
-    return <div key={k} className="row">
-     <b>{v}</b><span className={'status-txt '+(ready?'good':'')}>{status}</span><div className="flex"/>
-     <input aria-label={t(v+'模型 ID',v+' model ID')} value={s.models[id]} placeholder={placeholder} autoComplete="off" spellCheck={false}
-      list={k==='ollama'?ollamaList:undefined} onChange={e=>change({models:{...s.models,[id]:e.target.value}})}/>
+  <fieldset className="connection-config" disabled={testing}>
+   <div className="row spread connection-heading">
+    <b id={key+'-tool'}>{tool}</b>
+    <button type="button" className="blue connection-guide" title={t('在浏览器中打开官方安装页','Open the official setup page in a browser')}
+      onClick={()=>void run('modelSetup',{provider})}>
+     <ExternalLink aria-hidden="true"/>{provider==='gpt'?'Codex':provider==='lmstudio'?'LM Studio':providerName(provider)}{t(' 安装页',' setup')}
+    </button>
+    <button type="button" className="blue connection-refresh" onClick={()=>void refresh()} disabled={!!checking}>
+     <RefreshCw className={checking==='all'?'spin':''} aria-hidden="true"/>{checking==='all'?t('检测中…','Checking…'):t('刷新检测','Refresh')}
+    </button>
+   </div>
+   <div className="connection-providers" role="group" aria-labelledby={key+'-tool'} aria-busy={!!checking}>
+    {(Object.keys(providers) as Provider[]).map(card)}
+   </div>
+   {local&&<div className="connection-host">
+     <label htmlFor={key+'-port'}>{t('本机端口','Local port')}</label>
+     <input className="connection-port" id={key+'-port'} type="number" min={1024} max={65535} step={1} required value={localPort||''}
+      inputMode="numeric" aria-invalid={!portOK} aria-describedby={key+'-address'}
+      onChange={e=>{change({localPort:Number(e.target.value)});setFeedback(undefined)}}
+      onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing){e.preventDefault();void refresh(true)}}}/>
+     <button type="button" className="outline-btn connection-discover" disabled={!portOK||!!checking} onClick={()=>void refresh(true)}>
+      {checking==='lmstudio'&&<LoaderCircle className="spin" aria-hidden="true"/>}{checking==='lmstudio'?t('检测中…','Checking…'):t('检测端口','Check port')}
+     </button>
+     <span className={portOK?'sub':'sub warning'} id={key+'-address'}>
+      {portOK?<code>{localEndpoint(localPort)}</code>:t('请输入 1024 到 65535 之间的整数。','Enter an integer from 1024 to 65535.')}
+     </span>
+   </div>}
+   <div className={'connection-fields'+(effort?' has-effort':'')}>
+    <div className="field">
+     <label htmlFor={key+'-id'}><b>{t('模型 ID','Model ID')}</b> <small>{t('可选，请勿填写密钥','Optional · no API keys')}</small></label>
+     <div className="connection-model-wrap">
+      <input className="connection-model" id={key+'-id'} value={model} placeholder={placeholder} title={model||placeholder} maxLength={128}
+       aria-invalid={rejected} aria-describedby={key+'-setup'} autoComplete="off" spellCheck={false} onChange={e=>editModel(e.target.value)}
+       onBlur={()=>{if(model!==model.trim())editModel(model.trim())}}/>
+      {!!choices.length&&<select className="connection-model-list" aria-label={t('选择检测到的模型','Choose a detected model')} value="" onChange={e=>editModel(e.target.value)}>
+       <option value="" disabled>{t('选择模型','Pick a model')}</option>
+       {choices.map(name=><option value={name} key={name}>{name}</option>)}
+      </select>}
+     </div>
+     {rejected&&<span role="alert" className="sub warning">{t('已拦截疑似密钥，请仅输入模型名称。','Possible key blocked. Enter only a model name.')} <button type="button" className="blue" onClick={()=>setRejected(false)}>{t('知道了','Dismiss')}</button></span>}
     </div>
-   })}
-   <datalist id={ollamaList}>{models.map(m=><option key={m} value={m}/>)}</datalist>
+    {effort&&<label className="field"><b>{t('思考水平','Reasoning effort')}</b>
+     <select className="connection-effort" value={s.effort} onChange={e=>change({effort:e.target.value})}>
+      <option value="low">{t('低','Low')}</option><option value="medium">{t('中','Medium')}</option>
+      <option value="high">{t('高','High')}</option><option value="xhigh">{t('极高','Extra high')}</option>
+     </select>
+    </label>}
+   </div>
+  </fieldset>
+  <div className="note model-setup connection-setup">
+   <section id={key+'-setup'} aria-live="polite"><ModelSetup provider={provider}/></section>
+   <section className="connection-trial">
+    <span id={key+'-sample'}>{sample}</span>
+    <button type="button" className={testing?'connection-cancel':'connection-test'} aria-describedby={key+'-sample'} disabled={cancelling||rejected||(local&&!portOK)}
+     onClick={()=>void (testing?cancel():test())}>
+     {testing?<X aria-hidden="true"/>:<PlugZap aria-hidden="true"/>}
+     {cancelling?t('取消中…','Cancelling…'):testing?t('取消测试','Cancel test'):t('用样文测试','Test with sample')}
+    </button>
+   </section>
+   <section ref={feedbackRef} role="status" aria-live="polite" aria-atomic="true">
+    {testing?<span className="connection-result" data-state="testing"><LoaderCircle className="spin" aria-hidden="true"/>{t('正在测试 ','Testing ')+providerName(provider)+'…'}</span>:
+     feedback&&<span className="connection-result" data-state={feedback.state}>{feedback.state==='success'?<Check aria-hidden="true"/>:feedback.state==='error'?<CircleAlert aria-hidden="true"/>:null}{feedback.text}</span>}
+   </section>
   </div>
-  <div className="dialog-grid">
-   <label className="field horizontal"><b>{t('默认处理工具','Default tool')}</b>
-    <select value={s.provider} onChange={e=>change({provider:e.target.value as Provider})}>
-     {Object.entries(providers).map(([k,v])=><option value={k} key={k}>{v}</option>)}
-    </select>
-   </label>
-   <label className="field horizontal"><b>{t('思考水平','Reasoning effort')}</b>
-    <select value={s.effort} disabled={s.provider==='ollama'} onChange={e=>change({effort:e.target.value})}>
-     <option value="low">{t('低','Low')}</option><option value="medium">{t('中','Medium')}</option>
-     <option value="high">{t('高','High')}</option><option value="xhigh">{t('极高','Extra high')}</option>
-    </select>
-   </label>
-  </div>
-  <div className="note model-setup" role="status">
-   <div><ModelSetup provider={s.provider}/></div>
-   <div>{t('单项最多等待 '+minutes+' 分钟，不含排队时间。可在任务中取消。','Each request can run for up to '+minutes+' minutes after leaving the queue. You can cancel it from the task list.')}</div>
-  </div>
-  <Switch label={t('向模型附带选区截图','Include selection screenshots')} info={t('修订 PDF 划选文字或框选区域时附带截图，可能包含邻近内容。纯文本 Ollama 模型会跳过图片。','PDF text and region selections can include a screenshot with nearby content. Text-only Ollama models skip images.')} on={s.sendImage} change={sendImage=>change({sendImage})}/>
+  <label className="connection-default">
+   <input type="checkbox" checked={!!s.saveModelDefault} onChange={e=>change({saveModelDefault:e.target.checked})}/>
+   <span><b>{t('将此连接用于新项目','Use this connection for new projects')}</b>
+    <small>{t('不勾选时只保存到当前项目。其他已配置的项目不受影响。','Leave unchecked to save only for this project. Other configured projects keep their settings.')}</small>
+   </span>
+  </label>
+  <Switch label={t('向模型附带选区截图','Include selection screenshots')} info={t('修订 PDF 选区时截图可能包含邻近内容。DeepSeek Harness、本机 API 和纯文本 Ollama 模型会跳过图片。','Screenshots for PDF revisions may include nearby content. DeepSeek Harness, the local API and text-only Ollama models skip images.')} on={s.sendImage} change={sendImage=>change({sendImage})}/>
   <Switch label={t('向模型附带项目 CSV / TSV 摘录','Include CSV / TSV excerpts')} info={t('默认关闭。开启后，仅全文审阅和数据一致性校对可附带原始数据摘录。','Off by default. Only full reviews and data consistency checks can include excerpts of raw data.')} on={s.sendData} change={sendData=>change({sendData})}/>
-  <p className="tip">{t('编辑和编译无需登录。提交模型任务前，请核对将发送的源码、指南、参考材料和其他附件。','Editing and compiling work without signing in. Before submitting a task, check which source files, guides, references and other materials the model will receive.')}</p>
+  <p className="tip">{t('编辑和编译无需登录。提交任务前，请核对将发送的源码、指南、参考材料和其他附件。每项任务最多等待 '+minutes+' 分钟，不含排队时间，可随时取消。','Editing and compiling work without signing in. Review which sources, guides and attachments the model will receive. Each task can run up to '+minutes+' minutes after leaving the queue. Cancel anytime.')}</p>
  </>
 }
 
@@ -217,12 +398,17 @@ function Help(){
    'Auto-compile refreshes the draft preview when you pause typing. Press Ctrl + S to write changes to your source files. Recovery drafts stay on this device. Save before switching devices. If an external editor changed a file, copy your draft before reloading.')}</p>
   <p>{t('编译失败时会保留上次成功的预览。检查编译日志，修复后按 Ctrl + B 重试。若缺少宏包，可允许 Tectonic 下载依赖，或选择已安装的其他引擎。',
    'If a build fails, the last successful preview stays visible. Check the build log, fix the issue and press Ctrl + B. For missing packages, allow Tectonic to download dependencies or choose another installed engine.')}</p>
+  <h3>{t('连接模型','Connect a model')}</h3>
+  <p>{t('在首页选择“模型连接”，或在项目设置中打开“模型与隐私”。选择本机工具，按提示登录或启动服务。点击“用样文测试”可检查访问权限，不发送论文。勾选“将此连接用于新项目”并保存，新项目就会沿用该连接。',
+   'Choose “Connect a model” on Home or open “Models & privacy” in project settings. Select a tool and follow the instructions to sign in or start its server. “Test with sample” checks access without sending your manuscript. Select “Use this connection for new projects” and save to reuse it.')}</p>
   <h3>{t('翻译选中文字','Translate a selection')}</h3>
   <p>{t('在 LaTeX 源码中选中一段连续文字，点击“翻译”或按 Ctrl + Shift + T。在 PDF 中划选文字，点击浮条上的“翻译”。Shift 框选图片不能翻译。每次最多 6000 个 UTF-16 代码单元。',
    'Select a continuous passage in LaTeX and click “Translate” or press Ctrl + Shift + T. In a PDF, select text and click “Translate” on the floating toolbar. Shift-drag regions cannot be translated. The limit is 6,000 UTF-16 code units.')}</p>
-  <p>{t('检测到中文正文时默认译成英语，否则默认译成简体中文。可选简体中文、英语、日语、韩语、法语、德语或西班牙语。在预览中点击“开始翻译”才会向当前模型发送选文和目标语言，默认通过本机 Codex 调用 GPT。完整的 LaTeX 公式、引用等用占位符保护。翻译不附带截图、文稿其他内容、历史或附件。',
-   'The target defaults to English for detected Chinese prose and Simplified Chinese otherwise. Choose Simplified Chinese, English, Japanese, Korean, French, German or Spanish. Only clicking “Translate” in the preview sends the passage and target language to the current model, by default GPT via the local Codex CLI. Placeholders protect complete LaTeX equations and citations. Screenshots, other manuscript content, history and attachments are excluded.')}</p>
-  <p>{t('译文可以复制。PDF 译文只读。源码已保存且原文未变时，可确认“替换选区”。应用先备份再替换，支持撤销。从右上角“更多操作”或 Ctrl + K 打开“翻译记录”，可查看本机保存的原文、译文、目标语言、任务状态和模型来源。',
+  <p>{t('检测到中文正文时默认译成英语，否则默认译成简体中文。可选简体中文、英语、日语、韩语、法语、德语或西班牙语。点击“开始翻译”或“重新翻译”时，向当前模型发送选文和目标语言。默认通过本机 Codex 调用 GPT。完整的 LaTeX 公式、引用等用占位符保护。翻译不附带截图、文稿其他内容、历史或附件。',
+   'The target defaults to English for detected Chinese prose and Simplified Chinese otherwise. Choose Simplified Chinese, English, Japanese, Korean, French, German or Spanish. “Translate” or “Translate again” sends the passage and target language to the selected model, by default GPT via the local Codex CLI. Placeholders protect complete LaTeX equations and citations. Screenshots, other manuscript content, history and attachments are excluded.')}</p>
+  <p>{t('GPT 和 Codex 的“快速”模式将翻译的思考水平设为低，不会改变审阅设置。再次选择相同内容时，如有匹配的译文或正在执行的任务，会直接显示。生成中的预览尚未校验，完成后才能复制或替换。',
+   'Quick mode uses low reasoning effort for GPT and Codex translations without changing review settings. Selecting a passage again can bring up a matching translation or a task in progress. Wait for validation to finish before copying or replacing text.')}</p>
+  <p>{t('PDF 译文只读。源码已保存且原文未变时，可确认“替换选区”。应用先备份再替换，支持撤销。从右上角“更多操作”或 Ctrl + K 打开“翻译记录”，可查看本机保存的原文、译文、目标语言、任务状态和模型来源。',
    'Copy any translation. PDF translations are read-only. For saved, unchanged source, confirm “Replace selection” to back up the file and replace the passage. You can undo this. Open “Translation history” from “More actions” at the top right or with Ctrl + K. The original, translation, target language, task status and model source stay in the local project record.')}</p>
   <h3>{t('在 PDF 或源码中发起修订','Request revisions in the PDF or source')}</h3>
   <p>{t('划选文字，或按住 Shift 拖动框选图表、公式。点击“发给 AI”，输入要求并发送。也可以在源码中选中文本后发起选区修订。',
@@ -256,14 +442,19 @@ function containTab(e:KeyboardEvent<HTMLDialogElement>){
 }
 
 export function Dialogs({modal:requested,guide,confirmation,decide,errorMessage}:DialogProps){
- const {settings,project,openModal,configure,run,toast,report}=useStudio()
+ const {settings,project,openModal,configure,run,toast,report,provider,model,effort}=useStudio()
  const modal=requested==='models'?'settings':requested
  const [tab,setTab]=useState<SettingsTab>(requested==='models'?'models':'core')
- const [s,setS]=useState(settings)
+ const [s,setS]=useState<Settings>(()=>requested==='models'?{
+  ...settings,provider,effort,models:{...settings.models,[provider]:resemblesKey(model)?'':model.trim()}
+ }:settings)
  const [entry,setEntry]=useState(project.entry),[preview,setPreview]=useState(false)
  const [name,setName]=useState(''),[template,setTemplate]=useState('en')
  const [lang,setLang]=useState(language),[appearance,setAppearance]=useState(theme)
  const [busy,setBusy]=useState(false)
+ const [testing,setTesting]=useState(false)
+ const invalidPort=modal==='settings'&&s.provider==='lmstudio'&&!validPort(s.localPort??1234)
+ const connectionBlocked=testing||invalidPort
  const saving=useRef(false),ref=useRef<HTMLDialogElement>(null)
  const id=useId(),panel=id+'-panel'
  const glossary=guide==='glossary'
@@ -309,7 +500,7 @@ export function Dialogs({modal:requested,guide,confirmation,decide,errorMessage}
   }
  },[])
  async function save(){
-  if(saving.current||(creating&&!name.trim()))return
+  if(saving.current||connectionBlocked||(creating&&!name.trim()))return
   if(modal==='confirm'){decide(true);return}
   if(modal==='help'){close();return}
   saving.current=true
@@ -344,6 +535,7 @@ export function Dialogs({modal:requested,guide,confirmation,decide,errorMessage}
    <button className="icon" onClick={close} disabled={busy} title={closeLabel} aria-label={closeLabel}><X/></button>
   </div>
   {modal==='settings'&&<SettingsTabs tab={tab} panel={panel} select={setTab}/>}
+  {invalidPort&&tab!=='models'&&<p role="alert" className="warning dialog-error">{t('请在“模型与隐私”中将本机端口改为 1024 到 65535 之间的整数。','Under “Models & privacy”, set Local port to an integer from 1024 to 65535.')}</p>}
   {errorMessage&&<p role="alert" className="warning dialog-error">{t(errorMessage,englishMessage(errorMessage))}</p>}
   <div className="modal-body" key={tab} id={panel}
     role={modal==='settings'?'tabpanel':undefined} aria-labelledby={modal==='settings'?panel+'-'+tab:undefined}
@@ -365,7 +557,7 @@ export function Dialogs({modal:requested,guide,confirmation,decide,errorMessage}
     </>:<p className="tip" id={id+'-hint'}>{t('使用 / 分隔子目录，文件名需包含扩展名，例如 sections/method.tex。','Use / between folders and include an extension, such as sections/method.tex.')}</p>}
    </>}
    {modal==='settings'&&tab==='core'&&<ProjectSettings {...{s,change,entry,setEntry,lang,setLang,appearance,setAppearance}}/>}
-   {modal==='settings'&&tab==='models'&&<ModelSettings s={s} change={change}/>}
+   {modal==='settings'&&tab==='models'&&<ModelSettings {...{s,change,testing,setTesting}}/>}
    {modal==='settings'&&tab==='edit'&&<EditorSettings s={s} change={change}/>}
    {modal==='guide'&&<>
     <div className="row">
@@ -387,7 +579,7 @@ export function Dialogs({modal:requested,guide,confirmation,decide,errorMessage}
   <div className="modal-foot">
    {modal==='help'&&<button className="blue help-jump" onClick={showShortcuts}><Keyboard/>{t('查看快捷键','View shortcuts')}</button>}
    {modal!=='help'&&<button data-initial-focus={modal==='confirm'||undefined} disabled={busy} onClick={close}>{modal==='confirm'?t('返回','Cancel'):t('取消','Cancel')}</button>}
-   <button className={modal==='confirm'?'danger-btn':'primary'} onClick={()=>void save()} disabled={busy||(creating&&!name.trim())}>{actions[modal]}</button>
+   <button className={modal==='confirm'?'danger-btn':'primary'} onClick={()=>void save()} disabled={busy||connectionBlocked||(creating&&!name.trim())}>{actions[modal]}</button>
   </div>
  </dialog>
 }

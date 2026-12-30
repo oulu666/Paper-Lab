@@ -1,7 +1,7 @@
 import React,{useState,useEffect,useRef,useMemo,useSyncExternalStore} from 'react'
 import {createRoot} from 'react-dom/client'
 import {AlertCircle,Check,LoaderCircle,X} from 'lucide-react'
-import {Ctx,type StudioCtx,type ModalState} from './shared'
+import {Ctx,providerName,localEndpoint,type StudioCtx,type ModalState} from './shared'
 import {Dialogs} from './Dialogs'
 import {Shell} from './Shell'
 import {saveDiff,errText,activeJob} from './types'
@@ -11,6 +11,7 @@ import {dimensionName,t,language,preferenceKey,watchPreferences,stageText} from 
 import {Welcome} from './Welcome'
 import {Commands,DraftRecovery} from './Overlays'
 import {Translation} from './Translation'
+import {receivePreview,retainPreviews} from './translationFeed'
 import {translationLimit} from '../core/translation.mjs'
 import {MathProvider} from './MathText'
 import 'katex/dist/katex.min.css'
@@ -39,7 +40,8 @@ function App(){
   function showCommands(){setHome(false);setCommands(true)}
   const [project,setProject]=useState<Project|null>(null),[failure,setFailure]=useState('')
   const [files,setFiles]=useState<Files>({}),[current,setCurrent]=useState('')
-  const [message,setMessage]=useState<{text:string;error:boolean}|null>(null)
+  const [message,setMessage]=useState<{text:string;error:boolean;translationId?:string}|null>(null)
+  const localProbe=useRef(0)
   const [mode,setMode]=useState<Mode>('pdf'),[panel,setPanelState]=useState<Panel>('review')
   const [focus,setFocus]=useState<Focus|null>(null),[activeId,setActiveId]=useState(''),[reviewFilter,setReviewFilter]=useState('')
   const [build,setBuild]=useState<Build|null>(null),[goodBuild,setGoodBuild]=useState<Build|null>(null),[compiling,setCompiling]=useState(true),[pages,setPages]=useState<string[]>([])
@@ -55,10 +57,10 @@ function App(){
   const compileTimer=useRef<number>(0)
   const lastCompiled=useRef<Files|null>(null)
   const calls=useRef<StudioCtx|null>(null)
-  function toast(text:string,error=false){
+  function toast(text:string,error=false,translationId?:string){
     window.clearTimeout(timer.current)
-    setMessage({text,error})
-    timer.current=window.setTimeout(()=>setMessage(null),error?8000:3200)
+    setMessage({text,error,translationId})
+    timer.current=window.setTimeout(()=>setMessage(null),error||translationId?8000:3200)
   }
   function report(e:unknown){toast(stageText(errText(e)),true)}
   function notice(text:string){return new Promise<boolean>(res=>{confirmCb.current(false);confirmCb.current=res;setConfirm(text);openModal('confirm')})}
@@ -67,14 +69,14 @@ function App(){
     setPanelState(next)
     if(next==='review')setReviewFilter('')
     if(next!==panel)setJobId('')
-    if((next==='proof'||next==='revision')&&provider==='ollama')void probe('ollama')
+    if((next==='proof'||next==='revision')&&(provider==='ollama'||provider==='lmstudio'))void probe(provider)
   }
   function targeted(s:Source,type:Focus['type']='sync',scroll=true){
     setFocus({...s,id:++focusId.current,type,scroll})
   }
   function setProvider(p:Provider){
     setProviderState(p);setModel(project?.settings.models[p]||'')
-    if(p==='ollama'||p==='codex'||p==='gpt')void probe(p)
+    void probe(p)
   }
   function canEdit(file:string){
     if(same(project,latest.current.p)&&Object.hasOwn(latest.current.f,file))return true
@@ -96,7 +98,7 @@ function App(){
       toast(t('请在当前 PDF 中重新选中文字。','Reselect the text in the current PDF.'),true);return
     }
     setMessage(null);setTranslation({selection:s,id})
-    if(provider==='ollama')void probe('ollama')
+    if(provider==='ollama'||provider==='lmstudio')void probe(provider)
   }
   function applyTranslation(job:Job){
     const s=job.selection!
@@ -136,7 +138,7 @@ function App(){
     if(!s||prev||value)setPrompt(value)
     setSelection(s||null);setPrior(prev)
     setJobId('');setPanelState('revision')
-    if(provider==='ollama')void probe('ollama')
+    if(provider==='ollama'||provider==='lmstudio')void probe(provider)
     return true
   }
   function reviewJob(id:string){
@@ -149,13 +151,22 @@ function App(){
   function action(cmd:string,args:any={}){
     return request(project,cmd,args)
   }
-  async function probe(only?:Provider,p=project){
+  async function probe(only?:Provider,p=project,port?:number){
     if(!p)return
+    const discover=!only||only==='lmstudio'
+    const seq=discover?++localProbe.current:0
     try{
-      const r=await request(p,'probe',{only})
+      const r=await request(p,'probe',{only,localPort:port??p.settings.localPort})
       if(!same(p,latest.current.p))return
-      setProject(v=>v&&same(p,v)?{...v,available:r.available,codexAuth:r.codexAuth??v.codexAuth}:v)
-      if(only!=='codex'&&only!=='gpt')setModels(r.models)
+      setProject(v=>{
+        if(!v||!same(p,v))return v
+        const fresh=discover&&seq===localProbe.current&&Array.isArray(r.localModels)
+        const available={...v.available,...r.available}
+        if(!fresh)available.lmstudio=v.available.lmstudio
+        if(only&&only!=='ollama')available.ollama=v.available.ollama
+        return {...v,available,codexAuth:r.codexAuth??v.codexAuth,...(fresh?{localModels:r.localModels,localPort:r.localPort}:{})}
+      })
+      if(!only||only==='ollama')setModels(r.models||[])
     }catch(e){if(same(p,latest.current.p))report(e)}
   }
   async function compile(force=false,p=latest.current.p,f=latest.current.f){
@@ -188,6 +199,8 @@ function App(){
   }
   function activate(data:Project){
     const {recovery:found,...p}=data
+    retainPreviews([])
+    localProbe.current++
     latest.current={p,f:p.files};draftId.current++;hadDraft.current=false;setDraftStatus('pending')
     setMessage(null);decide(false);setCommands(false);setTranslation(null)
     setRecovery(found||null);setHome(!!p.welcome&&!found);setResume(false)
@@ -301,13 +314,14 @@ function App(){
     if(opening.current||writing.current)throw Error(t('请稍后重试。','Please try again in a moment.'))
     const r:Project=await action('settings',{settings:s,entry})
     if(!same(project,latest.current.p))return
-    const next={...r,codexAuth:project.codexAuth}
+    const match=r.settings.localPort===project.localPort
+    const next={...r,codexAuth:project.codexAuth,...(match?{localModels:project.localModels,localPort:project.localPort}:{})}
     latest.current.p=next;setProject(next)
     if(s.provider!=='agy')void probe(s.provider,next)
-    if(s.provider!==project.settings.provider||s.models[s.provider]!==project.settings.models[s.provider]){
+    if(modal==='models'||s.provider!==project.settings.provider||s.models[s.provider]!==project.settings.models[s.provider]||s.localPort!==project.settings.localPort){
       setProviderState(s.provider);setModel(r.settings.models[s.provider])
     }
-    if(s.effort!==project.settings.effort)setEffort(s.effort)
+    if(modal==='models'||s.effort!==project.settings.effort)setEffort(s.effort)
     const change=r.entry!==project.entry
     if(change||s.engine!==project.settings.engine||s.onlineTex!==project.settings.onlineTex||s.autoCompile&&!project.settings.autoCompile){
       if(change){resetPreview();setCurrent(r.entry);setPanelState('review')}
@@ -352,9 +366,10 @@ function App(){
     let submitted=0
     try{
       const remote=provider!=='ollama'
-      if(remote&&!project.available[provider])throw Error(t('未检测到所选工具，请检查安装或切换模型。','The selected tool is missing. Check the installation or switch tools.'))
+      if(remote&&provider!=='lmstudio'&&!project.available[provider])throw Error(t('未检测到所选工具，请检查安装或切换模型。','The selected tool is missing. Check the installation or switch tools.'))
       if(project.jobs.filter(activeJob).length+dims.length>24)throw Error(t('排队任务较多，请等待部分任务完成。','The queue is busy. Wait for a few tasks to finish.'))
-      const destination=provider==='gpt'?t('GPT（通过本机 Codex）','GPT via Codex'):provider==='codex'?'Codex':'Antigravity'
+      const destination=provider==='gpt'?t('GPT（通过本机 Codex）','GPT via Codex'):provider==='lmstudio'?
+        localEndpoint(project.settings.localPort)+t('（本机服务可能转发至云端）',' (the service may forward to the cloud)'):providerName(provider)
       const pdfText=build?.ok&&!build.stale&&!compiling?pages.join('\f').slice(0,40000):''
       const extras=[
         changed?t('未保存的编辑','unsaved edits'):'',
@@ -413,12 +428,14 @@ function App(){
         return
       }
       if(data.warning)toast(stageText(data.warning),true)
+      if(data.translationPreview){receivePreview(data.translationPreview);return}
       if(data.items&&data.jobs){
+        retainPreviews(data.jobs)
         if(!data.warning&&!document.querySelector('.tr-dialog[open]')){
           const previous=p.jobs.filter(j=>j.type==='translation'&&activeJob(j))
           const ended=previous.length&&data.jobs.find(j=>j.type==='translation'&&(j.status==='done'||j.status==='failed')&&previous.some(old=>old.id===j.id))
-          if(ended)toast(ended.status==='done'?t('翻译完成。请在“更多操作 → 翻译记录”中查看。','Translation ready. Open More actions → Translation history.'):
-            t('翻译未完成，请在翻译记录中查看原因。','Translation failed. See Translation history for details.'),ended.status==='failed')
+          if(ended)toast(ended.status==='done'?t('翻译完成','Translation ready'):
+            t('翻译未完成','Translation failed'),ended.status==='failed',ended.id)
         }
         setProject(v=>v&&same(v,p)?{...v,items:data.items,jobs:data.jobs}:v)
       }
@@ -476,7 +493,7 @@ function App(){
   if(!project)return <div className="launch"><img src="./mark.svg" alt=""/><h1><img className="wordmark" src="./wordmark.svg" alt="Paper Lab"/></h1>{failure?<><p>{failure}</p>{window.paper&&<button className="primary" onClick={()=>void run('open')}>{t('打开本地项目','Open local project')}</button>}</>:<><LoaderCircle className="spin"/>{t('正在载入本地项目…','Opening local project…')}</>}</div>
   const ctx:StudioCtx={project,files,settings:project.settings,dirty,currentFile:current,build,compiling,pages,models,panel,setPanel,activeId,setActiveId,highlight,
     jobId,setJobId,selection,setSelection,prompt,setPrompt,prior,setPrior,action,run,toast,report,notice,jump,openModal,revise,configure,reviewJob,startRevision,showTranslation,applyTranslation,
-    check,compile:()=>void compile(true),setGuide,provider,setProvider,model,setModel,effort,setEffort,probe,exportPdf,save,editFile,reviewFilter,setReviewFilter,showHome,showCommands}
+    check,compile:()=>void compile(true),setGuide,provider,setProvider,model,setModel,effort,setEffort,probe:(only,port)=>probe(only,project,port),exportPdf,save,editFile,reviewFilter,setReviewFilter,showHome,showCommands}
   calls.current=ctx
   return <Ctx.Provider value={ctx}><MathProvider key={project.session||project.id} files={files} entry={project.entry} numbers={build?.ok&&!build.stale&&!compiling?build.notation:undefined}>
     <div className="workstage" hidden={home} inert={home||busy}>
@@ -487,7 +504,12 @@ function App(){
     {translation&&<Translation initial={translation} close={()=>setTranslation(null)} errorMessage={message?.error?message.text:''}/>}
     {recovery&&<DraftRecovery value={recovery} resolve={resolveDraft}/>}
     {modal&&<Dialogs key={modal} modal={modal} guide={guide} confirmation={confirmation} decide={decide} errorMessage={message?.error?message.text:''}/>}
-    {message&&!modal&&!commands&&!recovery&&!translation&&<div className={'toast '+(message.error?'error':'')} role={message.error?'alert':'status'}>{message.error?<AlertCircle/>:<Check/>}<span>{message.text}</span><button aria-label={t('关闭','Close')} className="icon" onClick={()=>setMessage(null)}><X/></button></div>}
+    {message&&!modal&&!commands&&!recovery&&!translation&&<div className={'toast '+(message.error?'error':'')} role={message.error?'alert':'status'}>
+      {message.error?<AlertCircle/>:<Check/>}<span>{message.text}</span>
+      {message.translationId&&<button className="toast-open" onClick={()=>showTranslation(undefined,message.translationId)}>
+        {message.error?t('查看详情','Details'):t('查看译文','View translation')}</button>}
+      <button aria-label={t('关闭','Close')} className="icon" onClick={()=>setMessage(null)}><X/></button>
+    </div>}
   </MathProvider></Ctx.Provider>
 }
 

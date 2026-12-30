@@ -2,6 +2,7 @@ import {GlobalWorkerOptions,getDocument,type PDFPageProxy,type PDFDocumentProxy}
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import {normalized,appendHighlight} from '../core/sync.mjs'
 import {t} from './locale'
+import {readingOrder} from './pdfSelection'
 import type {Rect,Point} from './types'
 GlobalWorkerOptions.workerSrc=workerUrl
 
@@ -34,7 +35,7 @@ export function pageText(doc:PDFDocumentProxy,page:PDFPageProxy){
   let pending=cache.get(n)
   if(pending)cache.delete(n)
   else{
-    pending=page.getTextContent()
+    pending=page.getTextContent().then(content=>readingOrder(page,content))
     void pending.catch(()=>{if(cache.get(n)===pending)cache.delete(n)})
   }
   cache.set(n,pending)
@@ -54,7 +55,7 @@ export async function extractPages(doc:PDFDocumentProxy,max=800000,options?:Extr
     try{
       const page=await doc.getPage(n)
       options?.signal.throwIfAborted()
-      const content=await pageText(doc,page)
+      const content=options?await pageText(doc,page):await page.getTextContent()
       for(const item of content.items){
         if('str' in item)text+=item.str+(item.hasEOL?'\n':'')
       }

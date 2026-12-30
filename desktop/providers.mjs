@@ -7,6 +7,8 @@ import {dimensionsById,experts,gptModel,modelWaitMinutes} from '../core/guides.m
 import {bibliographyRanges,dataSampleFiles,manuscriptScope} from '../core/dataScope.mjs'
 import {normalized} from '../core/sync.mjs'
 import {translationContext,translationResult} from '../core/translation.mjs'
+import {streamTranslation} from './translationCodex.mjs'
+import {localChat} from './localChat.mjs'
 
 const obj=properties=>({type:'object',additionalProperties:false,properties,required:Object.keys(properties)})
 const str={type:'string'}
@@ -51,7 +53,7 @@ function cliError(name,stderr,job) {
   return say(job,name+' 未返回有效结果，请检查登录、可用模型和网络后重试。',name+' returned no usable result. Check sign-in, the selected model and your network.')
 }
 const say=(job,zh,en)=>job.locale==='en'?en:zh
-const budget=job=>job.provider==='ollama'?14000:260000
+const budget=job=>job.provider==='ollama'||job.provider==='lmstudio'?14000:260000
 
 // Recover a literal source span when PDF copy changes ligatures, spacing,
 // discretionary hyphens or simple formatting. Refuse ambiguous matches.
@@ -268,19 +270,30 @@ export function readAgy(output) {
   return r.structured_output||r.response
 }
 
-export async function modelRun(snapshot,job,{tools,data,signal,stage}){
+export async function modelRun(snapshot,job,{tools,data,signal,stage,preview}){
   const useGPT=job.provider==='gpt'
   if(useGPT)job={...job,provider:'codex',model:gptModel(job.model)}
-  if(!['codex','agy','ollama'].includes(job.provider))throw Error(say(job,'修订和校对需要选择可用的模型工具。','Choose an available model before submitting a revision or review.'))
+  if(!['codex','agy','ollama','lmstudio','dsh'].includes(job.provider))throw Error(say(job,'修订和校对需要选择可用的模型工具。','Choose an available model before submitting a revision or review.'))
   if(signal.aborted)throw Error(say(job,'已取消','Cancelled'))
   const translating=job.type==='translation'
   const context=contextFor(snapshot,job)
   const {prompt,truncated,ranges}=context
   const schema=translating?translationSchema:responseSchema
-  const model=safeModel(job.model)
+  const model=job.provider==='lmstudio'?job.model:safeModel(job.model)
   const image=!translating&&job.selection!=null&&snapshot.settings.sendImage===true&&/^data:image\/png;base64,[a-zA-Z0-9+/=]+$/.test(job.image||'')?job.image.split(',')[1]:''
-  let answer,notice='',resolvedModel=''
-  if(job.provider==='ollama'){
+  let answer,notice='',resolvedModel='',streamed=false
+  if(job.provider==='lmstudio'){
+    const reply=await localChat({port:job.localPort??snapshot.settings.localPort,model,prompt,schema,signal,locale:job.locale,
+      timeout:modelWaitMinutes(job.provider,job.effort)*60000,stage,translation:translating})
+    answer=reply.answer
+    resolvedModel=reply.resolvedModel
+  }else if(job.provider==='dsh'){
+    const {harnessChat}=await import('./deepseek.mjs')
+    const reply=await harnessChat({exe:tools.dsh,model,prompt,signal,locale:job.locale,data,
+      timeout:modelWaitMinutes(job.provider,job.effort)*60000,stage,translation:translating})
+    answer=reply.answer
+    resolvedModel=reply.resolvedModel
+  }else if(job.provider==='ollama'){
     stage('检查本地模型')
     const models=await ollamaModels()
     if(signal.aborted)throw Error(say(job,'已取消','Cancelled'))
@@ -305,31 +318,48 @@ export async function modelRun(snapshot,job,{tools,data,signal,stage}){
     if(!exe)throw Error(say(job,'未找到本机命令行。请在项目设置中检查工具状态。','Command line tool unavailable. Check the tool status in project settings.'))
     const dir=fs.mkdtempSync(path.join(folder(path.join(data,'sessions')),'task-'))
     try{
-      fs.writeFileSync(path.join(dir,'schema.json'),JSON.stringify(schema))
-      if(image)fs.writeFileSync(path.join(dir,'selection.png'),Buffer.from(image,'base64'))
-      const {args,input}=cliPlan(job.provider,{model,effort:job.effort,image,prompt,locale:job.locale})
-      stage(translating?say(job,'正在翻译选区','Translating selection'):(useGPT?'GPT 正在审阅 · '+model+' · 通过 Codex':'等待本机 '+(job.provider==='agy'?'Antigravity':'Codex')+' 返回建议'))
       const minutes=modelWaitMinutes(job.provider,job.effort)
       const timeoutMessage=(useGPT?'GPT':job.provider==='codex'?'Codex':'Antigravity')+say(job,
         ' 等待超过 '+minutes+' 分钟，已停止本次请求，原稿未修改。'+(job.type==='proof'?'可在六维校对中只选失败项，适当降低思考水平再提交。':'可缩小选区或降低思考水平再提交。'),
         ' timed out after '+minutes+' minutes. Your manuscript is unchanged. '+(job.type==='proof'?'Retry the failed checks or reduce reasoning effort.':'Select a smaller passage or reduce reasoning effort.'))
-      const result=await execute(exe,args,{cwd:dir,input,signal,timeout:minutes*60000,timeoutMessage})
-      if(result.code!==0)throw Error(cliError(job.provider==='codex'?'Codex':'Antigravity',result.stderr,job))
-      if(job.provider==='codex'){
-        if(!fs.existsSync(path.join(dir,'reply.json')))throw Error(say(job,'Codex 没有返回结构化的审阅结果，请稍后重试。','Codex returned no structured review. Try again later.'))
-        const detected=result.stderr.match(/^\s*model:\s*([a-zA-Z0-9./:_+-]{1,128})\s*$/m)
-        resolvedModel=detected?.[1]||''
-        if(useGPT&&resolvedModel&&!/^gpt-/i.test(resolvedModel))throw Error(say(job,'Codex 报告的实际模型不属于 GPT 系列，已停止导入建议。','Codex reported a model outside the GPT family. No edits were imported.'))
+      const quick=translating&&job.quick===true&&job.provider==='codex'
+      if(quick){
+        stage('正在连接翻译服务')
+        try{
+          const response=await streamTranslation({exe,cwd:dir,model,gpt:useGPT,context,schema,signal,timeout:minutes*60000,stage,preview})
+          if(response){
+            streamed=true;answer=response.answer;resolvedModel=response.resolvedModel
+          }
+        }catch(e){
+          if(signal.aborted)throw Error(say(job,'已取消','Cancelled'))
+          if(e.message==='Translation timed out')throw Error(timeoutMessage)
+          throw Error(cliError('Codex',e.message,job))
+        }
       }
-      if(job.provider==='codex')answer=fs.readFileSync(path.join(dir,'reply.json'),'utf8')
-      else{
-        try{answer=readAgy(result.stdout)}catch(e){throw Error(cliError('Antigravity',e.message,job))}
+      if(!streamed){
+        if(signal.aborted)throw Error(say(job,'已取消','Cancelled'))
+        fs.writeFileSync(path.join(dir,'schema.json'),JSON.stringify(schema))
+        if(image)fs.writeFileSync(path.join(dir,'selection.png'),Buffer.from(image,'base64'))
+        const {args,input}=cliPlan(job.provider,{model,effort:job.effort,image,prompt,locale:job.locale})
+        stage(quick?'正在兼容模式下翻译':translating?say(job,'正在翻译选区','Translating selection'):(useGPT?'GPT 正在审阅 · '+model+' · 通过 Codex':'等待本机 '+(job.provider==='agy'?'Antigravity':'Codex')+' 返回建议'))
+        const result=await execute(exe,args,{cwd:dir,input,signal,timeout:minutes*60000,timeoutMessage})
+        if(result.code!==0)throw Error(cliError(job.provider==='codex'?'Codex':'Antigravity',result.stderr,job))
+        if(job.provider==='codex'){
+          if(!fs.existsSync(path.join(dir,'reply.json')))throw Error(say(job,'Codex 没有返回结构化的结果，请稍后重试。','Codex returned no structured result. Try again later.'))
+          const detected=result.stderr.match(/^\s*model:\s*([a-zA-Z0-9./:_+-]{1,128})\s*$/m)
+          resolvedModel=detected?.[1]||''
+          if(useGPT&&resolvedModel&&!/^gpt-/i.test(resolvedModel))throw Error(say(job,'Codex 报告的实际模型不属于 GPT 系列，已停止导入建议。','Codex reported a model outside the GPT family. No edits were imported.'))
+          answer=fs.readFileSync(path.join(dir,'reply.json'),'utf8')
+        }else{
+          try{answer=readAgy(result.stdout)}catch(e){throw Error(cliError('Antigravity',e.message,job))}
+        }
       }
     }finally{
       // Only our randomly allocated, private working directory is removed.
       if(path.dirname(dir)===path.join(data,'sessions')&&path.basename(dir).startsWith('task-'))fs.rmSync(dir,{force:true,recursive:true})
     }
   }
+  if(translating)stage('正在校验译文')
   let parsed
   try{parsed=validateReply(answer,snapshot,job,ranges,context)}catch(e){
     if(translating&&e instanceof SyntaxError)throw Error(say(job,'模型没有返回可解析的译文，请缩小选区或重试。','The translation could not be read. Try a shorter passage or retry.'))
@@ -337,5 +367,5 @@ export async function modelRun(snapshot,job,{tools,data,signal,stage}){
     throw e
   }
   if(useGPT&&resolvedModel&&resolvedModel!==model)notice=say(job,'请求使用 '+model+'，本机 Codex 实际报告 '+resolvedModel+'。','Requested '+model+'. Codex reported '+resolvedModel+'.')
-  return {...parsed,resolvedModel,summary:[parsed.summary,notice,truncated?say(job,'输入较长，本次只分析了能容纳的源码片段。建议缩小检查范围。','The request was shortened. Narrow the selection to review more of the omitted text.') :''].filter(Boolean).join('\n')}
+  return {...parsed,resolvedModel,...(translating?{streamed}:{}),summary:[parsed.summary,notice,truncated?say(job,'输入较长，本次只分析了能容纳的源码片段。建议缩小检查范围。','The request was shortened. Narrow the selection to review more of the omitted text.') :''].filter(Boolean).join('\n')}
 }

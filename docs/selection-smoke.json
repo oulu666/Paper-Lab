@@ -1,0 +1,282 @@
+{
+  "version": "1.4.0",
+  "renderer": "58144bc2c1237e4ada26d81aedff76e04b32be393d58ca2a3b8d28c3ae808ccc",
+  "fingerprint": "ce7a3e00a79432aa98498333491763f2bf1fecd80d580edc9bb6389f1f6b446f",
+  "passed": 16,
+  "doubleClickLine": "Lead sentence. We evaluate pass@1",
+  "results": [
+    {
+      "name": "left-forward",
+      "pass": true,
+      "first": {
+        "x": 416,
+        "y": 221
+      },
+      "last": {
+        "x": 464,
+        "y": 275
+      },
+      "expected": "We evaluate pass@1\nin 2024 using 128 independent trials.\nThe model reaches 92.5% accuracy.\nResults remain stable.",
+      "actual": "We evaluate pass@1\nin 2024 using 128 independent trials.\nThe model reaches 92.5% accuracy.\nResults remain stable.",
+      "native": "We evaluate pass@1\nin 2024 using 128 independent trials.\nThe model reaches 92.5% accuracy.\nResults remain stable.",
+      "copy": "We evaluate pass@1\nin 2024 using 128 independent trials.\nThe model reaches 92.5% accuracy.\nResults remain stable.",
+      "handled": true
+    },
+    {
+      "name": "left-reverse",
+      "pass": true,
+      "first": {
+        "x": 416,
+        "y": 221
+      },
+      "last": {
+        "x": 464,
+        "y": 275
+      },
+      "expected": "We evaluate pass@1\nin 2024 using 128 independent trials.\nThe model reaches 92.5% accuracy.\nResults remain stable.",
+      "actual": "We evaluate pass@1\nin 2024 using 128 independent trials.\nThe model reaches 92.5% accuracy.\nResults remain stable.",
+      "native": "We evaluate pass@1\nin 2024 using 128 independent trials.\nThe model reaches 92.5% accuracy.\nResults remain stable.",
+      "copy": "We evaluate pass@1\nin 2024 using 128 independent trials.\nThe model reaches 92.5% accuracy.\nResults remain stable.",
+      "handled": true
+    },
+    {
+      "name": "right-forward",
+      "pass": true,
+      "first": {
+        "x": 732,
+        "y": 221
+      },
+      "last": {
+        "x": 794,
+        "y": 275
+      },
+      "expected": "A sample from 2021\ncontains 64 tasks with 5 repeats.\nHeld-out performance is 81.2%.\nAll 10 settings agree.",
+      "actual": "A sample from 2021\ncontains 64 tasks with 5 repeats.\nHeld-out performance is 81.2%.\nAll 10 settings agree.",
+      "native": "A sample from 2021\ncontains 64 tasks with 5 repeats.\nHeld-out performance is 81.2%.\nAll 10 settings agree.",
+      "copy": "A sample from 2021\ncontains 64 tasks with 5 repeats.\nHeld-out performance is 81.2%.\nAll 10 settings agree.",
+      "handled": true
+    },
+    {
+      "name": "right-reverse",
+      "pass": true,
+      "first": {
+        "x": 732,
+        "y": 221
+      },
+      "last": {
+        "x": 794,
+        "y": 275
+      },
+      "expected": "A sample from 2021\ncontains 64 tasks with 5 repeats.\nHeld-out performance is 81.2%.\nAll 10 settings agree.",
+      "actual": "A sample from 2021\ncontains 64 tasks with 5 repeats.\nHeld-out performance is 81.2%.\nAll 10 settings agree.",
+      "native": "A sample from 2021\ncontains 64 tasks with 5 repeats.\nHeld-out performance is 81.2%.\nAll 10 settings agree.",
+      "copy": "A sample from 2021\ncontains 64 tasks with 5 repeats.\nHeld-out performance is 81.2%.\nAll 10 settings agree.",
+      "handled": true
+    },
+    {
+      "name": "partial-forward",
+      "pass": true,
+      "first": {
+        "x": 330,
+        "y": 239
+      },
+      "last": {
+        "x": 428,
+        "y": 239
+      },
+      "expected": "2024 using 128",
+      "actual": "2024 using 128",
+      "native": "2024 using 128",
+      "copy": "2024 using 128",
+      "handled": true
+    },
+    {
+      "name": "partial-reverse",
+      "pass": true,
+      "first": {
+        "x": 330,
+        "y": 239
+      },
+      "last": {
+        "x": 428,
+        "y": 239
+      },
+      "expected": "2024 using 128",
+      "actual": "2024 using 128",
+      "native": "2024 using 128",
+      "copy": "2024 using 128",
+      "handled": true
+    },
+    {
+      "name": "midword-forward",
+      "pass": true,
+      "first": {
+        "x": 445,
+        "y": 221
+      },
+      "last": {
+        "x": 536,
+        "y": 221
+      },
+      "expected": "valuate pass@",
+      "actual": "valuate pass@",
+      "native": "valuate pass@",
+      "copy": "valuate pass@",
+      "handled": true
+    },
+    {
+      "name": "midword-reverse",
+      "pass": true,
+      "first": {
+        "x": 445,
+        "y": 221
+      },
+      "last": {
+        "x": 536,
+        "y": 221
+      },
+      "expected": "valuate pass@",
+      "actual": "valuate pass@",
+      "native": "valuate pass@",
+      "copy": "valuate pass@",
+      "handled": true
+    },
+    {
+      "name": "margin-forward",
+      "pass": true,
+      "first": {
+        "x": 264,
+        "y": 221
+      },
+      "last": {
+        "x": 584,
+        "y": 239
+      },
+      "expected": "Lead sentence. We evaluate pass@1\nin 2024 using 128 independent trials.",
+      "actual": "Lead sentence. We evaluate pass@1\nin 2024 using 128 independent trials.",
+      "native": "Lead sentence. We evaluate pass@1\nin 2024 using 128 independent trials.",
+      "copy": "Lead sentence. We evaluate pass@1\nin 2024 using 128 independent trials.",
+      "handled": true
+    },
+    {
+      "name": "margin-reverse",
+      "pass": true,
+      "first": {
+        "x": 264,
+        "y": 221
+      },
+      "last": {
+        "x": 584,
+        "y": 239
+      },
+      "expected": "Lead sentence. We evaluate pass@1\nin 2024 using 128 independent trials.",
+      "actual": "Lead sentence. We evaluate pass@1\nin 2024 using 128 independent trials.",
+      "native": "Lead sentence. We evaluate pass@1\nin 2024 using 128 independent trials.",
+      "copy": "Lead sentence. We evaluate pass@1\nin 2024 using 128 independent trials.",
+      "handled": true
+    },
+    {
+      "name": "gutter-forward",
+      "pass": true,
+      "first": {
+        "x": 606,
+        "y": 221
+      },
+      "last": {
+        "x": 888,
+        "y": 239
+      },
+      "expected": "Other group. A sample from 2021\ncontains 64 tasks with 5 repeats.",
+      "actual": "Other group. A sample from 2021\ncontains 64 tasks with 5 repeats.",
+      "native": "Other group. A sample from 2021\ncontains 64 tasks with 5 repeats.",
+      "copy": "Other group. A sample from 2021\ncontains 64 tasks with 5 repeats.",
+      "handled": true
+    },
+    {
+      "name": "gutter-reverse",
+      "pass": true,
+      "first": {
+        "x": 606,
+        "y": 221
+      },
+      "last": {
+        "x": 888,
+        "y": 239
+      },
+      "expected": "Other group. A sample from 2021\ncontains 64 tasks with 5 repeats.",
+      "actual": "Other group. A sample from 2021\ncontains 64 tasks with 5 repeats.",
+      "native": "Other group. A sample from 2021\ncontains 64 tasks with 5 repeats.",
+      "copy": "Other group. A sample from 2021\ncontains 64 tasks with 5 repeats.",
+      "handled": true
+    },
+    {
+      "name": "scrolled-forward",
+      "pass": true,
+      "first": {
+        "x": 395,
+        "y": 321
+      },
+      "last": {
+        "x": 500,
+        "y": 357
+      },
+      "expected": "observation 40.\nLeft column observation 41.\nLeft column observation 42.",
+      "actual": "observation 40.\nLeft column observation 41.\nLeft column observation 42.",
+      "native": "observation 40.\nLeft column observation 41.\nLeft column observation 42.",
+      "copy": "observation 40.\nLeft column observation 41.\nLeft column observation 42.",
+      "handled": true
+    },
+    {
+      "name": "scrolled-reverse",
+      "pass": true,
+      "first": {
+        "x": 395,
+        "y": 321
+      },
+      "last": {
+        "x": 500,
+        "y": 357
+      },
+      "expected": "observation 40.\nLeft column observation 41.\nLeft column observation 42.",
+      "actual": "observation 40.\nLeft column observation 41.\nLeft column observation 42.",
+      "native": "observation 40.\nLeft column observation 41.\nLeft column observation 42.",
+      "copy": "observation 40.\nLeft column observation 41.\nLeft column observation 42.",
+      "handled": true
+    },
+    {
+      "name": "cross-page-forward",
+      "pass": true,
+      "first": {
+        "x": 725,
+        "y": 375
+      },
+      "last": {
+        "x": 428,
+        "y": 589
+      },
+      "expected": "Evidence from 2024\ncovers 32 trials.",
+      "actual": "Evidence from 2024\ncovers 32 trials.",
+      "native": "Evidence from 2024\ncovers 32 trials.",
+      "copy": "Evidence from 2024\ncovers 32 trials.",
+      "handled": true
+    },
+    {
+      "name": "cross-page-reverse",
+      "pass": true,
+      "first": {
+        "x": 725,
+        "y": 375
+      },
+      "last": {
+        "x": 428,
+        "y": 589
+      },
+      "expected": "Evidence from 2024\ncovers 32 trials.",
+      "actual": "Evidence from 2024\ncovers 32 trials.",
+      "native": "Evidence from 2024\ncovers 32 trials.",
+      "copy": "Evidence from 2024\ncovers 32 trials.",
+      "handled": true
+    }
+  ],
+  "errors": []
+}

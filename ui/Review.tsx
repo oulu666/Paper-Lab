@@ -1,9 +1,9 @@
 import {createContext,memo,useCallback,useContext,useDeferredValue,useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react'
 import {ArrowUpRight,BookCheck,Check,ChevronDown,ChevronRight,ClipboardCheck,Download,FileClock,FileWarning,GitMerge,History,Inbox,ListChecks,LocateFixed,MessageSquare,PencilLine,RotateCcw,Search,SearchCheck,SearchX,Undo2,X,FolderOpen,TerminalSquare,FileCheck2,Quote,SpellCheck2,TextSelect,RefreshCw} from 'lucide-react'
-import {PanelHeader,Empty,Anchor,Diff,Tier,RefreshJobs,ToolTab,useStudio,dimName,suggestionSource,jobSource,codexStatus} from './shared'
+import {PanelHeader,Empty,Anchor,Diff,Tier,RefreshJobs,ToolTab,useStudio,dimName,suggestionSource,jobSource,codexStatus,modelIssue,providerName,detectedLocalModels,localEndpoint} from './shared'
 import {MathText,LiveFormula,FormulaToggle} from './MathText'
 import {preflight} from '../core/local.mjs'
-import {providers} from '../core/guides.mjs'
+import {defaultDSH,defaultGPT} from '../core/guides.mjs'
 import {label,timeStr} from './types'
 import type {Item,Job,Build,Source} from './types'
 import {t,stageText,tierLabel,language,watchPreferences} from './locale'
@@ -84,34 +84,45 @@ function Detail({item}:{item:Item}){
   </div>
 }
 function StartReview(){
-  const {project,provider,startRevision,setPanel,openModal,model,models,settings,showTranslation}=useStudio()
+  const studio=useStudio()
+  const {project,provider,startRevision,setPanel,openModal,model,settings,showTranslation}=studio
   const codex=provider==='codex'||provider==='gpt'
-  const signedOut=codex&&project.codexAuth==='signed-out'
-  const missing=provider==='ollama'?(!models?.length||!!model&&!models.includes(model)):!project.available[provider]||codex&&project.codexAuth==='missing'
-  const offline=missing||signedOut
+  const api=provider==='lmstudio'
+  const localModels=detectedLocalModels(project,settings.localPort)
+  const manual=api&&!!model.trim()&&!localModels.includes(model.trim())
+  const issue=modelIssue(studio)
+  const name=providerName(provider)
   const prompt=t('请审阅这篇论文，优先检查摘要、实验结果与结论的一致性，核实论证边界和图表说明。按重要性给出可逐条合入的修改，保留原文语言和 LaTeX 结构。证据不足时只写核对问题。','Review this paper. Check consistency across the abstract, experimental results and conclusions, then verify the scope of claims and the figure and table captions. Propose individual edits in order of importance. Preserve the original language and LaTeX structure. When evidence is insufficient, ask a question instead of proposing an edit.')
   const running=project.jobs.filter(j=>['queued','running'].includes(j.status))
-  const status=codex?codexStatus(project):missing?t('未检测到','Unavailable'):t('已选择','Selected')
+  const invalidGPT=provider==='gpt'&&issue&&project.available.gpt&&project.codexAuth!=='signed-out'&&project.codexAuth!=='missing'
+  const status=invalidGPT?t('检查模型 ID','Check model ID'):codex?codexStatus(project):issue?t('未检测到','Unavailable'):manual?t('手填模型 ID','Manual ID'):
+    provider==='dsh'?t('已检测到 dsh','CLI detected'):api?t('已检测到模型','Model detected'):t('已选择','Selected')
+  const unverified=manual||provider==='dsh'||provider==='agy'||codex&&!['chatgpt','authenticated'].includes(project.codexAuth||'')
   if(running.length)return <Empty icon={FileClock} title={t(running.length+' 个任务处理中',running.length+(running.length===1?' task in progress':' tasks in progress'))}><p>{stageText(running.at(-1)?.stage||'')}</p>
     <button className="outline-btn" onClick={()=>{
       const task=running.at(-1)!
       if(task.type==='translation')showTranslation(undefined,task.id)
       else setPanel(task.type)
     }}>{t('查看进度','View progress')}</button></Empty>
-  const modelInfo=provider==='gpt'?t('通过本机 Codex 调用 '+(model||settings.models.gpt)+'。','Using '+(model||settings.models.gpt)+' through Codex on this device. '):
+  const modelInfo=issue?'':api?t('使用 '+(model.trim()||localModels[0])+'，仅向 '+localEndpoint(settings.localPort)+' 发送文字。本机服务可能转发至云端。',
+      'Using '+(model.trim()||localModels[0])+' via '+localEndpoint(settings.localPort)+'. This service may forward text to the cloud. '):
+    provider==='dsh'?t('通过本机 DeepSeek Harness 调用 '+(model.trim()||defaultDSH)+'。可在模型设置中测试授权。','Using '+(model.trim()||defaultDSH)+' via DeepSeek Harness. Test access in Model settings. '):
+    provider==='gpt'?t('通过本机 Codex 调用 '+(model.trim()||defaultGPT)+'。','Using '+(model.trim()||defaultGPT)+' through Codex on this device. '):
     model?t('使用 '+model+'。','Using '+model+'. '):codex?t('跟随本机 Codex 的默认模型。','Using the default Codex model on this device. '):t('使用所选模型。','Using the selected model. ')
   return <div className="start-review">
     <div className="start-header"><div className="start-symbol"><BookCheck/></div><div><h3>{t('论文审阅','Review your paper')}</h3><p>{project.entry}</p></div></div>
-    <div className="model-credit"><b>{providers[provider]}</b><span className={missing||signedOut?'warning':'good'}>{status}</span></div>
-    {offline?<><p>{t('无需登录即可检查文稿的排版、术语与引用。需要逐条修改建议时，请在设置中连接模型。','Check layout, terminology and citations without signing in. Connect a model for individual suggestions.')}</p>
+    <div className="model-credit"><b>{name}</b><span className={issue?'warning':unverified?'':'good'}>{status}</span></div>
+    {issue?<><p>{issue}</p><p>{t('无需登录即可检查文稿的排版、术语与引用。','Check layout, terminology and citations without signing in.')}</p>
     <button className="primary" onClick={()=>setPanel('health')}><ClipboardCheck/>{t('本机文稿体检','Run local checks')}</button>
     <button className="outline-btn" onClick={()=>openModal('models')}>{t('配置模型与隐私选项','Set up models and privacy')} <ChevronRight/></button></>:<>
     <p>{modelInfo+t('提交任务后才发送文稿，建议会显示在这里。','Your paper is sent when you submit the task. Suggestions will appear here.')}</p>
-    <button className="primary" onClick={()=>startRevision(null,'',prompt)}><MessageSquare/>{t('用 '+providers[provider]+' 审阅全文','Review paper with '+providers[provider])}</button>
+    <button className="primary" onClick={()=>startRevision(null,'',prompt)}><MessageSquare/>{t('用 '+name+' 审阅全文','Review paper with '+name)}</button>
     <button className="outline-btn" onClick={()=>setPanel('proof')}><SearchCheck/>{t('按维度校对','Choose checks')}</button>
     <button className="sub-link" onClick={()=>openModal('models')}>{t('模型与隐私设置','Models and privacy')} <ChevronRight/></button></>}
-    <div className="start-hint"><b>{t('只想修改某一段？','Want to revise a passage?')}</b><p>{t('在 PDF 上划词或按住 Shift 框选图表，也可以在源码里选中一段文字，再发起修订。','Select text in the PDF or source editor to start a revision. To select a figure or table in the PDF, hold Shift and drag.')}</p></div>
-    {!offline&&settings.sendData&&<p className="warning">{t('当前任务会附带 CSV / TSV 摘录。','This task will include CSV or TSV excerpts.')}</p>}
+    <div className="start-hint"><b>{t('只想修改某一段？','Want to revise a passage?')}</b><p>{api||provider==='dsh'?
+      t('在 PDF 或源码中选择文字，再发起修订。此连接不发送选区截图。','Select text in the PDF or source editor to start a revision. This connection excludes screenshots.'):
+      t('在 PDF 上划词或按住 Shift 框选图表，也可以在源码里选中一段文字，再发起修订。','Select text in the PDF or source editor to start a revision. To select a figure or table in the PDF, hold Shift and drag.')}</p></div>
+    {!issue&&settings.sendData&&<p className="warning">{t('当前任务会附带 CSV / TSV 摘录。','This task will include CSV or TSV excerpts.')}</p>}
   </div>
 }
 type ReviewTab='pending'|'history'|'jobs'

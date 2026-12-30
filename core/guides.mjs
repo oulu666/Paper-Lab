@@ -60,6 +60,7 @@ export const experts=[
 ]
 // GPT always requests a concrete model through the already-authenticated Codex CLI.
 export const defaultGPT='gpt-6.3-astra'
+export const defaultDSH='deepseek-flash'
 export const transportFor=provider=>provider==='gpt'?'codex':provider
 // The clock starts when the CLI starts. Queued jobs have a separate state.
 export function modelWaitMinutes(provider,effort){
@@ -89,7 +90,7 @@ export const defaults=()=>({
   guides:Object.fromEntries(dimensions.map(d=>[d.id,d.guide])),
   glossary:'# 项目术语表\n\n# 每行一条。使用 原词 => 推荐词，或 禁用: 词语\n# 例如\n# data set => dataset\n# 禁用: obviously',
   expert:'general',autoCompile:true,onlineTex:false,engine:'tectonic',provider:'gpt',modelPreferences:2,
-  models:{gpt:defaultGPT,codex:'',agy:'',ollama:''},effort:'medium',blind:true,sendData:false,sendImage:true,
+  models:{gpt:defaultGPT,codex:'',agy:'',ollama:'',dsh:defaultDSH,lmstudio:''},localPort:1234,effort:'medium',blind:true,sendData:false,sendImage:true,
   pageLimit:0,wrap:true,fontSize:14
 })
 export function parseGlossary(s) {
@@ -106,7 +107,7 @@ export function parseGlossary(s) {
 }
 export const tierLabels=['','严重必改','重要改进','细节润色']
 export const dimensionsById=Object.fromEntries(dimensions.map(d=>[d.id,d]))
-export const providers={gpt:'GPT',codex:'Codex',agy:'Antigravity',ollama:'Ollama'}
+export const providers={gpt:'GPT',codex:'Codex',agy:'Antigravity',ollama:'Ollama',dsh:'DeepSeek Harness',lmstudio:'LM Studio / Local API'}
 export function settingsFor(saved={},demo=false){
  const base=defaults()
  if(demo) base.glossary+='\n\n禁用: must\nadaptive router => Adaptive Router'
@@ -114,5 +115,10 @@ export function settingsFor(saved={},demo=false){
  const provider=!followOldDefault&&Object.hasOwn(providers,saved?.provider)?saved.provider:base.provider
  const models=Object.fromEntries(Object.keys(providers).map(id=>[id,typeof saved?.models?.[id]==='string'?saved.models[id]:'']))
  models.gpt=models.gpt.trim()||defaultGPT
- return {...base,...saved,provider,modelPreferences:2,guides:{...base.guides,...saved?.guides},models}
+ models.dsh=models.dsh.trim()||defaultDSH
+ const port=saved?.localPort
+ const localPort=Number.isInteger(port)&&port>=1024&&port<=65535?port:base.localPort
+ const settings={...base,...saved,provider,modelPreferences:2,guides:{...base.guides,...saved?.guides},models,localPort}
+ delete settings.saveModelDefault
+ return settings
 }

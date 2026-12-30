@@ -1,13 +1,19 @@
 {
-  "version": "1.3.0",
+  "version": "1.4.0",
   "status": "pass",
   "events": [
     "Source selection opens with seven languages and no automatic request",
-    "Rendered formula, original TeX, two column layout, browser copy and native clipboard fallback",
+    "Quick mode leaves review settings intact, a double click and reopening a running translation share one request",
+    "Language and mode changes hide unrelated output and replacement actions without sending text",
+    "Choosing DeepSeek Harness for translation keeps GPT for revisions. Returning to GPT reuses the result without a new request",
+    "Reselecting completed source shows the existing result without another model call (18 ms from click to visible output)",
+    "Rendered formula, original TeX, two columns and a narrow stacked layout, browser copy and native clipboard fallback",
     "Cancel confirmation, replace only the selection, undo and keep the unsent revision",
     "Shortcut opens a scrollable long text preview in a narrow window without sending",
+    "A streaming preview is transient and cannot be copied or applied before the verified result",
     "PDF selection translates to English with no image and no source replacement",
-    "Translation history via command menu and cancellation with no file changes"
+    "Translation history via command menu, explicit retry and cancellation ignore late preview updates",
+    "Cancelling a queued translation avoids a model call and all four active tasks stop cleanly"
   ],
   "warnings": [],
   "errors": []

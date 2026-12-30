@@ -1,5 +1,5 @@
 import {memo,useRef} from 'react'
-import {ArrowLeft,ArrowRight,BookOpen,ChevronDown,FileCode2,Folder,FolderOpen,FolderPlus,Languages,LockKeyhole,Monitor,Moon,Settings2,Sun,X} from 'lucide-react'
+import {ArrowLeft,ArrowRight,BookOpen,ChevronDown,ChevronRight,FileCode2,Folder,FolderOpen,FolderPlus,Languages,LockKeyhole,Monitor,Moon,Plug,Settings2,Sun,X} from 'lucide-react'
 import katex from 'katex'
 import {useStudio} from './shared'
 import {t,language,setLanguage,theme,setTheme,type Language,type Theme} from './locale'
@@ -131,6 +131,11 @@ export function Welcome({resume,onClose}:{resume:boolean;onClose:()=>void}){
           <button onClick={()=>openModal('project')}><FolderPlus/>{t('新建项目','New project')}</button>
           <button onClick={()=>void run('openFile')}><FileCode2/>{t('选择 .tex 文件','Open .tex file')}</button>
         </div>
+        <button type="button" className="welcome-connect" aria-haspopup="dialog" aria-labelledby="welcome-connect-label" aria-describedby="welcome-connect-info"
+          title="GPT / Codex · DeepSeek Harness · LM Studio · Ollama · Antigravity" onClick={()=>openModal('models')}>
+          <Plug aria-hidden="true"/><span id="welcome-connect-label">{t('模型连接','Connect a model')}</span>
+          <span id="welcome-connect-info">{t('Codex · DeepSeek Harness · 本机 API','Codex · DeepSeek Harness · Local API')}</span><ChevronRight aria-hidden="true"/>
+        </button>
         <section className="welcome-recent" aria-labelledby="welcome-recent-title">
           <div className="welcome-recent-head">
             <h2 id="welcome-recent-title">{t('最近项目','Recent projects')}</h2>
@@ -154,7 +159,7 @@ export function Welcome({resume,onClose}:{resume:boolean;onClose:()=>void}){
       </button>
     </main>
     <footer className="welcome-foot">
-      <p><LockKeyhole/>{t('编辑和编译均在本机完成。调用远程模型时会发送相关内容。','Editing and compilation run locally. Remote requests send relevant content to your provider.')}</p>
+      <p><LockKeyhole/>{t('编辑和编译均在本机完成。调用模型时，所选服务可能将内容发送至云端。','Editing and compilation run locally. Your selected model service may send content to the cloud.')}</p>
       <button title={t('使用帮助 · F1','Help · F1')} onClick={()=>openModal('help')}><BookOpen/>{t('使用帮助','Help')}</button>
       <button title={settingsLabel} aria-label={settingsLabel} onClick={()=>openModal('settings')}><Settings2/></button>
     </footer>

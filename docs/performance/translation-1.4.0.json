@@ -1,0 +1,77 @@
+{
+  "method": "bench/translation.mjs",
+  "source": "synthetic English paragraph",
+  "target": "zh",
+  "provider": "gpt",
+  "effort": "low",
+  "interval": "modelRun including client startup and result validation, excluding login check, UI and translation history",
+  "checks": "contains Chinese text and 480, 8.4, 5.1",
+  "runs": [
+    {
+      "version": "1.3.0",
+      "trial": 1,
+      "model": "gpt-6.3-astra",
+      "chars": 606,
+      "firstPreviewMs": null,
+      "frames": 0,
+      "completeMs": 26662,
+      "streamed": false,
+      "checked": true
+    },
+    {
+      "version": "1.3.0",
+      "trial": 2,
+      "model": "gpt-6.3-astra",
+      "chars": 606,
+      "firstPreviewMs": null,
+      "frames": 0,
+      "completeMs": 20790,
+      "streamed": false,
+      "checked": true
+    },
+    {
+      "version": "1.3.0",
+      "trial": 3,
+      "model": "gpt-6.3-astra",
+      "chars": 606,
+      "firstPreviewMs": null,
+      "frames": 0,
+      "completeMs": 32997,
+      "streamed": false,
+      "checked": true
+    },
+    {
+      "version": "1.4.0",
+      "trial": 1,
+      "model": "gpt-6.3-astra",
+      "chars": 606,
+      "firstPreviewMs": 5673,
+      "frames": 11,
+      "completeMs": 8860,
+      "streamed": true,
+      "checked": true
+    },
+    {
+      "version": "1.4.0",
+      "trial": 2,
+      "model": "gpt-6.3-astra",
+      "chars": 606,
+      "firstPreviewMs": 9677,
+      "frames": 7,
+      "completeMs": 15849,
+      "streamed": true,
+      "checked": true
+    },
+    {
+      "version": "1.4.0",
+      "trial": 3,
+      "model": "gpt-6.3-astra",
+      "chars": 606,
+      "firstPreviewMs": 19357,
+      "frames": 13,
+      "completeMs": 22735,
+      "streamed": true,
+      "checked": true
+    }
+  ]
+}

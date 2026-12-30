@@ -1,0 +1,56 @@
+{
+  "version": "1.4.0",
+  "renderer": "58144bc2c1237e4ada26d81aedff76e04b32be393d58ca2a3b8d28c3ae808ccc",
+  "status": "pass",
+  "steps": [
+    "Clean profile opens the Chinese connection panel and distinguishes discovery, sign-in and missing tools",
+    "Only the selected official installer page can be opened, without sending a sample",
+    "In-memory command copy and permission-denied fallback select only the login command",
+    "Refresh handles sign-out and local model discovery without submitting any text",
+    "Potential keys are blocked and the DeepSeek sample uses a separate temporary request",
+    "Explicit cancellation and closing the dialog both stop a running test without saving",
+    "English dark mode at 816 × 566, invalid port blocking and model list refresh at a custom port",
+    "Manual model, sanitized failure, stale result clearing and retry with the selected loopback port",
+    "Only the chosen connection carries to a new project and the opt-in checkbox resets"
+  ],
+  "probes": [
+    {
+      "only": "gpt",
+      "port": 1234
+    },
+    {
+      "only": "all",
+      "port": 1234
+    },
+    {
+      "only": "all",
+      "port": 1234
+    },
+    {
+      "only": "all",
+      "port": 1234
+    },
+    {
+      "only": "all",
+      "port": 1234
+    },
+    {
+      "only": "lmstudio",
+      "port": 1235
+    },
+    {
+      "only": "lmstudio",
+      "port": 1235
+    },
+    {
+      "only": "lmstudio",
+      "port": 1235
+    },
+    {
+      "only": "all",
+      "port": 1235
+    }
+  ],
+  "samples": 5,
+  "errors": []
+}

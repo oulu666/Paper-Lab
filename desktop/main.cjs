@@ -10,6 +10,14 @@ const res=path.resolve(__dirname,'..')
 const page=pathToFileURL(path.join(res,'dist','index.html')).href
 let win,studio,dirty=false,quitting=false,closing='',lang=Intl.DateTimeFormat().resolvedOptions().locale.toLowerCase().startsWith('zh')?'zh':'en'
 const msg=(zh,en)=>lang==='en'?en:zh
+const setupPages=Object.freeze({
+  gpt:'https://developers.openai.com/codex/cli/',
+  codex:'https://developers.openai.com/codex/cli/',
+  dsh:'https://github.com/deepseek-ai/deepseek-harness/releases/latest',
+  lmstudio:'https://lmstudio.ai/download',
+  ollama:'https://ollama.com/download/windows',
+  agy:'https://antigravity.google/download/'
+})
 function requestedProject(argv){
   const tagged=argv.find(arg=>arg.startsWith('--paperlab-open='))
   const arg=tagged?.slice('--paperlab-open='.length)||argv[0]||''
@@ -78,7 +86,14 @@ const handle=async(event,cmd,args={})=>{
     case 'recent':return studio.recentOpen(args.id)
     case 'reload':return studio.open(studio.p.root,studio.p.demo)
     case 'demo':return studio.demo(true)
-    case 'probe':return studio.probe(args.only)
+    case 'probe':return studio.probe(args.only,args.localPort)
+    case 'modelSetup':{
+      if(typeof args.provider!=='string'||!Object.hasOwn(setupPages,args.provider))return false
+      await shell.openExternal(setupPages[args.provider])
+      return true
+    }
+    case 'testConnection':return studio.testConnection(args)
+    case 'cancelConnectionTest':return studio.cancelConnectionTest(args)
     case 'settings':return studio.setSettings(args)
     case 'newFile':return studio.addFile(args.name)
     case 'save':return studio.save(args.drafts)
@@ -90,6 +105,8 @@ const handle=async(event,cmd,args={})=>{
       return studio.addJob(args)
     }
     case 'jobAction':return studio.jobAction(args)
+    case 'translationLookup':return studio.translationLookup(args)
+    case 'translationCheck':return studio.translationCheck(args)
     case 'copyTranslation':{
       const job=studio.p?.jobs.find(j=>j.id===args.id&&j.type==='translation')
       const text=args.side==='original'?job?.selection?.text:args.side==='result'&&job?.status==='done'?job.translation:null

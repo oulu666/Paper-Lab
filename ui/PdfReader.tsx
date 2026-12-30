@@ -3,6 +3,7 @@ import type {PointerEvent as PointerEvt,MouseEvent as MouseEvt,CSSProperties,Ref
 import {TextLayer,type PDFDocumentProxy,type PDFPageProxy} from 'pdfjs-dist'
 import {ChevronLeft,ChevronRight,Scan,RefreshCw,Maximize,ZoomIn,ZoomOut,Search,X,ChevronUp,ChevronDown,MessageSquarePlus,Languages,Info,FileWarning,LoaderCircle} from 'lucide-react'
 import {openPdf,captureCrop,extractPages,pageText,pdfHit,clearTextLayer,textAt} from './pdf'
+import {tagReadingOrder,beginReadingDrag,forgetReadingOrder} from './pdfSelection'
 import {searchPdf} from '../core/search.mjs'
 import {manuscriptScope} from '../core/dataScope.mjs'
 import {translationLimit} from '../core/translation.mjs'
@@ -88,6 +89,10 @@ function crossPageFragment(layer:HTMLElement,range:Range,text:string){
     if(el.dataset.ready!=='true'||Number(el.parentElement?.dataset.page)!==first+i-from)return
     const part=document.createRange()
     part.selectNodeContents(el)
+    const body=el.querySelectorAll('span:not([data-pdf-column="edge"])')
+    if(!body.length)return
+    part.setStartBefore(body[0])
+    part.setEndAfter(body[body.length-1])
     if(i===from)part.setStart(range.startContainer,range.startOffset)
     if(i===to)part.setEnd(range.endContainer,range.endOffset)
     if(el===layer)local=part
@@ -137,6 +142,7 @@ const Sheet=memo(function Sheet({doc,n,scale,size,top,left,dpi,urgent,boxMode,ca
   const [failed,setFailed]=useState(false),[textFailed,setTextFailed]=useState(false),[retry,setRetry]=useState(0)
   const [hits,setHits]=useState<Rect[]>([]),[box,setBox]=useState<Rect|null>(null)
   const [target,setTarget]=useState<Selection|null>(null)
+  const [menuFirst,setMenuFirst]=useState(false)
   const snapshot=useRef<Props|null>(null)
   const [cropping,setCropping]=useState(false)
   const drag=useRef<{x:number;y:number;pointerId:number}|null>(null)
@@ -211,16 +217,16 @@ const Sheet=memo(function Sheet({doc,n,scale,size,top,left,dpi,urgent,boxMode,ca
       // PDF.js 6 positions runs by percentage and scales them with CSS.
       tl=new TextLayer({textContentSource:content,container:txt,viewport:page.getViewport({scale:1})})
       await tl.render()
-      if(!gone)setTextReady(true)
+      if(!gone){tagReadingOrder(content,tl,txt);setTextReady(true)}
     }).catch(()=>{if(!gone)setTextFailed(true)})
-    return ()=>{gone=true;tl?.cancel();clearTextLayer(txt)}
+    return ()=>{gone=true;tl?.cancel();forgetReadingOrder(txt);clearTextLayer(txt)}
   },[doc,page,retry])
 
   const dismiss=useCallback(()=>{
     cropTask.current?.abort()
     cropTask.current=null
     snapshot.current=null
-    setCropping(false);setTarget(null);setBox(null)
+    setCropping(false);setTarget(null);setBox(null);setMenuFirst(false)
     const sel=window.getSelection()
     if(sel&&(layer.current?.contains(sel.anchorNode)||layer.current?.contains(sel.focusNode)))sel.removeAllRanges()
   },[])
@@ -301,7 +307,10 @@ const Sheet=memo(function Sheet({doc,n,scale,size,top,left,dpi,urgent,boxMode,ca
   function start(e:PointerEvt<HTMLDivElement>){
     if(!page||e.button!==0||drag.current||(e.target as HTMLElement).closest('button,.quick'))return
     dismiss()
-    if(!boxMode&&!e.shiftKey)return
+    if(!boxMode&&!e.shiftKey){
+      if(layer.current)beginReadingDrag(layer.current,e.nativeEvent)
+      return
+    }
     window.getSelection()?.removeAllRanges()
     e.preventDefault()
     const p=point(e)
@@ -368,6 +377,8 @@ const Sheet=memo(function Sheet({doc,n,scale,size,top,left,dpi,urgent,boxMode,ca
     if(!src&&!current.onTranslate){current.error(noLocation());return}
     const start=point({clientX:rect.left,clientY:rect.top}),end=point({clientX:rect.right,clientY:rect.bottom})
     snapshot.current=current
+    // A new block inside a reverse cross-page range adds a newline in Chromium.
+    setMenuFirst(!single&&txt.contains(selected.startContainer))
     setTarget({kind:'text',file:src?.file||'',line:src?.line||1,text,box:regionOf(n,start,end)})
   }
   function double(e:MouseEvt<HTMLDivElement>){
@@ -411,9 +422,17 @@ const Sheet=memo(function Sheet({doc,n,scale,size,top,left,dpi,urgent,boxMode,ca
   }
   const first=hits[0],markColor=search?'find':focus?.type==='review'?'red':'blue'
   const textStyle={'--scale-factor':scale,'--total-scale-factor':scale*(page?.userUnit||1)} as CSSProperties
+  const menu=target?.box&&<div className="quick" ref={quick} role="group" aria-label={t('选区操作','Selection actions')} onMouseDown={e=>e.preventDefault()}>
+    {canTranslate&&target.kind==='text'&&<button className="translate" disabled={cropping} onClick={translate} aria-keyshortcuts="Control+Shift+T"
+      aria-label={t('翻译','Translate')} title={t('翻译选中文字','Translate selected text')+' · Ctrl + Shift + T'}><Languages/><span>{t('翻译','Translate')}</span></button>}
+    {target.file&&<button className="primary" disabled={cropping} title={t('发给 AI','Send to AI')} aria-label={t('发给 AI','Send to AI')}
+      onClick={()=>void send()}>{cropping?<LoaderCircle className="spin"/>:<MessageSquarePlus/>}<span>{t('发给 AI','Send to AI')}</span></button>}
+    <button className="icon" title={t('取消选区','Cancel selection')} aria-label={t('取消选区','Cancel selection')} onClick={dismiss}><X/></button>
+  </div>
   return <div ref={root} data-page={n} role="group" aria-label={pageLabel} style={{width,height,top,left}} className={'sheet '+(boxMode||box&&drag.current?'select-mode':'')}
     onDoubleClick={double} onPointerDownCapture={start} onPointerMove={dragging} onPointerUp={release}
     onPointerCancel={cancelDrag} onLostPointerCapture={cancelDrag}>
+    {menuFirst&&menu}
     <div className="page-paint" ref={paint} aria-hidden="true"/><div className="textLayer" ref={layer} style={textStyle} data-ready={textReady}/>
     {urgent&&!painted&&!failed&&<div className="page-loading" role="status" aria-label={t('页面加载中','Loading page')}><LoaderCircle className="spin"/></div>}
     {(failed||textFailed)&&<button className="page-retry" onClick={()=>setRetry(x=>x+1)}><RefreshCw/>{failed?t('页面加载失败，重试','Page failed to load. Retry'):t('文本层加载失败，重试','Text layer failed to load. Retry')}</button>}
@@ -422,13 +441,7 @@ const Sheet=memo(function Sheet({doc,n,scale,size,top,left,dpi,urgent,boxMode,ca
       title={t('清除定位','Clear highlight')} style={{top:Math.max(1,first.y*scale-3),[first.x+first.w/2<size.w/2?'left':'right']:4}}>L{focus.line}<X size={11}/></button>}
     {jobs?.map(j=><div key={j.id} className="job-box" style={bounds(j.selection!.box!,scale)}><b>#{j.num}</b></div>)}
     {box&&<div className="crop" style={bounds(box,scale)}/>}
-    {target?.box&&<div className="quick" ref={quick} role="group" aria-label={t('选区操作','Selection actions')} onMouseDown={e=>e.preventDefault()}>
-      {canTranslate&&target.kind==='text'&&<button className="translate" disabled={cropping} onClick={translate} aria-keyshortcuts="Control+Shift+T"
-        aria-label={t('翻译','Translate')} title={t('翻译选中文字','Translate selected text')+' · Ctrl + Shift + T'}><Languages/><span>{t('翻译','Translate')}</span></button>}
-      {target.file&&<button className="primary" disabled={cropping} title={t('发给 AI','Send to AI')} aria-label={t('发给 AI','Send to AI')}
-        onClick={()=>void send()}>{cropping?<LoaderCircle className="spin"/>:<MessageSquarePlus/>}<span>{t('发给 AI','Send to AI')}</span></button>}
-      <button className="icon" title={t('取消选区','Cancel selection')} aria-label={t('取消选区','Cancel selection')} onClick={dismiss}><X/></button>
-    </div>}
+    {!menuFirst&&menu}
   </div>
 })
 
@@ -641,6 +654,22 @@ export default function PdfReader(props:Props){
       if(anchor.page!==prevPage.current)jump(anchor.page)
     }
   },[focus,anchor,doc,hidden])
+  useEffect(()=>{
+    function copy(e:ClipboardEvent){
+      const area=host.current,selected=window.getSelection()
+      if(!area||e.defaultPrevented||!e.clipboardData||readerInactive(area)||!selected||selected.isCollapsed)return
+      if(e.target instanceof Element&&e.target.closest('input,textarea,[contenteditable="true"]'))return
+      const layer=selected.focusNode?.parentElement?.closest<HTMLElement>('.textLayer')
+      if(!layer||!area.contains(layer)||!area.contains(selected.anchorNode))return
+      const text=selected.toString()
+      if(!text)return
+      if(!layer.contains(selected.anchorNode)&&!crossPageFragment(layer,selected.getRangeAt(0),text))return
+      e.clipboardData.setData('text/plain',text)
+      e.preventDefault()
+    }
+    document.addEventListener('copy',copy)
+    return ()=>document.removeEventListener('copy',copy)
+  },[])
   useEffect(()=>{
     const keyDown=(e:KeyboardEvent)=>{
       const shortcut=(e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&e.key.toLowerCase()==='f'

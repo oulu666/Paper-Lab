@@ -1,0 +1,61 @@
+.modal .connection-config{border:0;min-inline-size:0;padding:0;margin:0}
+.modal .connection-heading{margin:-4px 0 8px;font-size:13px;gap:12px;flex-wrap:wrap}
+.modal .connection-heading .connection-guide{margin-inline-start:auto;font-size:12.5px}
+.modal .connection-heading .connection-guide svg{width:14px;height:14px}
+.modal .connection-providers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.modal .connection-provider{
+ position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;
+ gap:3px;border:1px solid var(--rule2);border-radius:9px;padding:9px 10px;text-align:left;white-space:normal;overflow-wrap:anywhere;
+}
+.modal .connection-provider b{padding-inline-end:14px;font-size:12.5px;line-height:1.4}
+.modal .connection-provider svg{position:absolute;right:8px;top:10px;stroke-width:2.4;width:14px;height:14px}
+.modal .connection-provider .status-txt{display:flex;align-items:center;gap:6px;user-select:none;line-height:1.4}
+.modal .connection-provider .status-txt:before{content:'';width:5px;height:5px;flex:none;border-radius:50%;background:currentColor}
+.modal .connection-provider:is([aria-pressed=true],:focus-visible){border-color:var(--b)}
+.modal .connection-provider[aria-pressed=true],.modal .connection-provider[aria-pressed=true]:hover:not(:disabled){background:var(--soft);color:var(--deep)}
+.modal .connection-provider[aria-pressed=true] b{color:var(--deep)}
+.modal .connection-config:disabled .connection-provider{opacity:.75}
+.modal .connection-fields{display:grid;gap:12px;margin:13px 0}
+.modal .connection-fields.has-effort{grid-template-columns:minmax(0,1fr) minmax(112px,29%)}
+.modal .connection-fields .field{min-width:0;margin:0;gap:5px;justify-content:flex-start}
+.modal .connection-fields small{font-size:11.5px}
+.modal .connection-fields input::placeholder{color:var(--muted)}
+.modal .connection-model-wrap{display:flex;gap:7px;min-width:0}
+.modal .connection-model-wrap input{flex:1;min-width:0;width:100%}
+.modal .connection-model-wrap select{width:136px;max-width:42%}
+.modal .connection-host{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:13px;font-size:13px}
+.modal .connection-host label{font-weight:600}
+.modal .connection-host input{width:92px}
+.modal .connection-host .sub{margin-inline-start:auto}
+.modal .connection-host code{font-size:12px}
+.modal .connection-setup{margin-bottom:0}
+.modal .connection-command{display:inline-flex;gap:2px;align-items:center;vertical-align:middle}
+.modal .connection-command button{display:inline-flex;min-height:23px;gap:3px;padding:2px 3px;font-size:11.5px}
+.modal .connection-command svg{width:13px;height:13px}
+.modal .connection-trial{display:flex;align-items:center;gap:12px;margin-top:9px;padding-top:9px;border-top:1px solid var(--rule2)}
+.modal .connection-trial span{flex:1}
+.modal button:is(.connection-test,.connection-cancel){padding:7px 11px;border:1px solid currentColor;font-weight:600}
+.modal button.connection-test{color:var(--deep);background:var(--surface,#fff)}
+.modal button.connection-test:hover:not(:disabled){color:var(--deep);background:var(--soft)}
+.modal button.connection-cancel,.modal button.connection-cancel:hover:not(:disabled){color:var(--danger)}
+.modal .connection-result{display:flex;align-items:flex-start;gap:7px;margin-top:8px;font-size:12.5px;font-weight:550;overflow-wrap:anywhere}
+.modal .connection-result svg{margin-top:3px}
+.modal .connection-result[data-state=success]{color:var(--green)}
+.modal .connection-result[data-state=error]{color:var(--danger)}
+.modal .connection-default{display:flex;align-items:flex-start;gap:9px;cursor:pointer;padding:13px 0;font-size:13px}
+.modal .connection-default input{flex:none;cursor:pointer;margin:3px 0;width:15px;height:15px}
+.modal .connection-default small{display:block;margin-top:1px}
+@media(max-width:560px){
+ .modal .connection-providers{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .modal .connection-host .sub{width:100%;margin:0}
+}
+@media(max-width:440px){
+ .modal .connection-fields.has-effort{grid-template-columns:minmax(0,1fr)}
+ .modal .connection-model-wrap,.modal .connection-trial{flex-direction:column;align-items:stretch;gap:6px}
+ .modal .connection-model-wrap select{width:100%;max-width:none}
+ .modal .connection-provider{padding:8px}
+ .modal .connection-provider svg{right:5px}
+}
+@media(forced-colors:active){
+ .modal .connection-provider[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-3px}
+}

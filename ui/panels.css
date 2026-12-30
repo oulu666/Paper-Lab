@@ -224,6 +224,7 @@ blockquote{font-family:var(--mono);font-size:12px;border-left:2px solid #7695db;
 .shortcuts kbd{color:#3c4d65;border:1px solid var(--rule);background:#f5f7fb;border-radius:5px;padding:1px 6px;font-size:12px}
 .toast{position:absolute;bottom:48px;left:50%;transform:translateX(-50%);max-width:min(640px,80vw);padding:9px 10px 9px 15px;border:1px solid #b5dccf;background:#f4fffa;color:#126b52;box-shadow:0 7px 20px #172f5d1a;border-radius:10px;display:flex;align-items:center;gap:9px;z-index:40;font-size:13px;overflow-wrap:anywhere;user-select:text}
 .toast .icon{width:22px;height:22px;color:inherit}
+.toast .toast-open{font-size:inherit;color:inherit;font-weight:600;white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
 .toast.error{background:#fff7f3;border-color:#f4c9bd;color:#a5372f}
 @container inspector (max-width:360px){.padded{padding:13px}.review-scroll{padding:10px}.review-detail{padding:0 12px 10px}.card-top{padding:12px}.tiers{padding:11px 10px 4px}.dimension-grid button{font-size:12px;gap:5px}.dimension-grid{gap:6px}.review-actions .primary{padding:7px 9px}.review-actions .talk{font-size:12px}.review-actions{gap:2px}.evidence code{font-size:11.7px}.panel-h{padding:0 12px}.nav-tabs{gap:18px;padding:0 15px}}
 .start-review{margin:6px 2px;padding:17px;border:1px solid var(--rule);border-radius:12px;background:white;display:grid;gap:11px}

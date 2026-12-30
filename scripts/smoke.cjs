@@ -281,6 +281,12 @@ console.log('Trial',path.basename(temp))
 if(!fs.existsSync(path.join(res,'runtime/tectonic.exe'))||!fs.existsSync(path.join(res,'dist/index.html')))throw Error('Please stage the Windows build first.')
 async function launch(){
  if(translationTest)await require('./translation-smoke.cjs').setup({res,root,temp,data,replay})
+ else{
+  const {pathToFileURL}=require('node:url')
+  const {Workspace}=await import(pathToFileURL(path.join(res,'desktop','workspace.mjs')).href)
+  Workspace.prototype.probe=async()=>({available:{tectonic:true},models:[],localModels:[],localPort:1234,codexAuth:'missing'})
+  Workspace.prototype.testConnection=Workspace.prototype.addJob=()=>{throw Error('Unexpected model request during offline smoke test')}
+ }
  require(path.join(res,'desktop','main.cjs'))
 }
 launch().catch(finish)

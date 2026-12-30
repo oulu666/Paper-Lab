@@ -37,6 +37,9 @@ jobs:
       - name: Run offline tests with synthetic model responses
         run: node --test --test-timeout=90000 scripts/ci-check.mjs
 
+      - name: Verify loopback model discovery and sample requests
+        run: node --test --test-timeout=45000 tests/local-chat.test.mjs
+
       # Select only in-memory cases. The other cases in these two files
       # require a CLI fixture, a component build or a TeX engine.
       - name: Check provider protocols and formula parsing

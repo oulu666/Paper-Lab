@@ -1,17 +1,34 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import {randomUUID} from 'node:crypto'
-import {settingsFor,dimensionsById,providers,transportFor,gptModel} from '../core/guides.mjs'
+import {settingsFor,dimensionsById,providers,transportFor} from '../core/guides.mjs'
 import {readRecovery,saveRecovery,clearRecovery} from './recovery.mjs'
 import {applyPatch,makePatch,locate,unsafeTex,createLineLookup,createPatchLocator} from '../core/patches.mjs'
-import {translationContext,translationTitle} from '../core/translation.mjs'
+import {translationContext,translationSelection,translationTitle} from '../core/translation.mjs'
+import {reusableTranslation} from '../core/translationReuse.mjs'
 import {protectTex,canReplaceTex} from '../core/translationTex.mjs'
-import {safeRelative,scan,encode,folder,inside,readJSON,putJSON,digest,atomic,editableName,detectTools} from './io.mjs'
+import {safeRelative,scan,encode,folder,inside,readJSON,putJSON,digest,atomic,editableName,detectTools,packagedCodex} from './io.mjs'
 import {Compiler} from './engine.mjs'
 import {modelRun,ollamaModels,codexLogin} from './providers.mjs'
+import {localModels,localPort} from './localChat.mjs'
+import {connectionModel,connectionDefaults,needsCLI,testSample} from './connections.mjs'
 
 const uid=()=>randomUUID().slice(0,15)
 const now=()=>Date.now()
+function requestSettings(input,settings,translation){
+  const provider=input.provider??settings.provider
+  if(!Object.hasOwn(providers,provider))throw Error('请选择有效的任务。')
+  const requested=input.model??settings.models[provider]??''
+  const transport=transportFor(provider)
+  const quick=translation&&transport==='codex'&&input.quick!==false
+  return {provider,transport,model:connectionModel(provider,requested,input.locale),
+    ...(provider==='lmstudio'?{localPort:localPort(settings.localPort)}:{}),
+    effort:quick?'low':input.effort??settings.effort,quick}
+}
+const translationKey=(input,selection,snapshot)=>({
+  targetLanguage:input.targetLanguage,translationVersion:1,
+  ...(selection.kind==='source'?{sourceDigest:digest(snapshot.files[selection.file])}:{})
+})
 function savedState(file,fallback,valid){
   try{
     const state=readJSON(file,fallback)
@@ -27,9 +44,12 @@ export class Workspace {
     this.data=folder(path.resolve(data));this.res=path.resolve(res)
     this.notify=notify
     this.tools=customTools||detectTools(this.res)
+    this.customTools=!!customTools
+    this.connectionFile=path.join(this.data,'connection-default.json')
+    this.connectionTest=null
     this.engine=new Compiler({res:this.res,data:this.data,tools:this.tools,cache})
     this.launcher=runModel
-    this.queue=[];this.controllers=new Map()
+    this.queue=[];this.controllers=new Map();this.gavePriority=false
     this.entryList=path.join(this.data,'recent.json')
     this.recent=savedState(this.entryList,[],Array.isArray).filter(r=>typeof r?.root==='string'&&path.isAbsolute(r.root)&&fs.existsSync(r.root))
   }
@@ -97,7 +117,12 @@ ${zh?'说明结论的适用范围。':'State the scope of the conclusions.'}
     const {files,entry,meta,assets,skipped}=scan(root)
     if(selectedEntry&&!Object.hasOwn(files,selectedEntry))throw Error('指定的主文件无法读取，请检查文件编码。')
     const chosen=selectedEntry||(old?.entry&&Object.hasOwn(files,old.entry)?old.entry:entry)
-    const settings=settingsFor(old?.settings,demo)
+    let initial=old?.settings
+    if(!initial){
+      const saved=savedState(this.connectionFile,null,s=>s&&Object.hasOwn(providers,s.provider)&&s.models&&typeof s.models==='object')
+      if(saved)try{initial=connectionDefaults(saved)}catch{}
+    }
+    const settings=settingsFor(initial,demo)
     const items=old?.items||[],jobs=old?.jobs||[]
     for(const j of jobs)if(statusActive(j)){j.status='cancelled';j.stage='上次运行已中断'}
     const name=/^(source|src|latex|tex)$/i.test(path.basename(root))?path.parse(chosen).name:path.basename(root)
@@ -126,6 +151,7 @@ ${zh?'说明结论的适用范围。':'State the scope of the conclusions.'}
     const recent=[{id,root,demo:!!demo,name:project.name},...this.recent.filter(r=>r.id!==id)].slice(0,10)
     putJSON(store,{suggestionVersion:2,entry:chosen,settings,items,jobs})
     putJSON(this.entryList,recent)
+    this.connectionTest?.controller.abort()
     this.p=project;this.meta=meta;this.store=store;this.stateDir=stateDir
     this.recent=recent;this.build=null;this.latest=null;this.compileNumber=0
     return this.openView()
@@ -176,14 +202,30 @@ ${zh?'说明结论的适用范围。':'State the scope of the conclusions.'}
     return this.open(r.root,r.demo)
   }
   public(){return {...this.p,recent:this.recent,available:{...Object.fromEntries(Object.entries(this.tools).map(([k,x])=>[k,!!x])),gpt:!!this.tools.codex}}}
-  async probe(only) {
-    const fresh=detectTools(this.res)
-    Object.assign(this.tools,fresh)
-    const [models,codexAuth]=await Promise.all([
-      transportFor(only)==='codex'?Promise.resolve([]):ollamaModels(),
-      only==='ollama'?Promise.resolve(undefined):codexLogin(fresh.codex)
+  async probe(only,port=this.p?.settings.localPort) {
+    const fresh=this.customTools?this.tools:detectTools(this.res)
+    const gpt=!only||transportFor(only)==='codex'
+    const local=!only||only==='lmstudio'
+    if(local)port=localPort(port)
+    if(!fresh.codex&&!this.customTools){
+      if(this.tools.codex&&fs.existsSync(this.tools.codex))fresh.codex=this.tools.codex
+      else if(gpt)fresh.codex=await packagedCodex()
+    }
+    if(!this.customTools)Object.assign(this.tools,fresh)
+    const [models,codexAuth,ids]=await Promise.all([
+      !only||only==='ollama'?ollamaModels():[],
+      gpt?codexLogin(fresh.codex):undefined,
+      local?localModels(port):undefined
     ])
-    return {available:{...Object.fromEntries(Object.entries(this.tools).map(([k,x])=>[k,!!x])),gpt:!!fresh.codex,ollama:!!this.tools.ollama||models.length>0},models,codexAuth}
+    return {available:{...Object.fromEntries(Object.entries(this.tools).map(([k,x])=>[k,!!x])),gpt:!!fresh.codex,
+      ollama:!!this.tools.ollama||models.length>0,...(local?{lmstudio:ids.length>0}:{})},
+      models,codexAuth,...(local?{localModels:ids,localPort:port}:{})}
+  }
+  testConnection(input){return testSample(this,input)}
+  cancelConnectionTest({requestId}){
+    if(!this.connectionTest||this.connectionTest.requestId!==requestId)return false
+    this.connectionTest.controller.abort()
+    return true
   }
   persist(notify=false){
     const {id,entry,settings,items,jobs}=this.p
@@ -196,12 +238,20 @@ ${zh?'说明结论的适用范围。':'State the scope of the conclusions.'}
     if(settings){
       if(!['tectonic','xelatex','lualatex','pdflatex'].includes(settings.engine)||!Object.hasOwn(providers,settings.provider))throw Error('工具选项无效。')
       if(JSON.stringify(settings).length>300000)throw Error('项目指南过长。')
-      if(settings.provider==='gpt')gptModel(settings.models?.gpt)
-      this.p.settings=settingsFor(settings,this.p.demo)
+      const port=localPort(settings.localPort)
+      const clean=settingsFor({...settings,localPort:port},this.p.demo)
+      for(const name of Object.keys(providers))clean.models[name]=connectionModel(name,clean.models[name])
+      this.p.settings=clean
     }
     if(entry)this.p.entry=entry
-    try{this.persist()}catch(e){
+    let persisted=false
+    try{
+      this.persist()
+      persisted=true
+      if(settings?.saveModelDefault===true)putJSON(this.connectionFile,connectionDefaults(this.p.settings))
+    }catch(e){
       this.p.entry=oldEntry;this.p.settings=oldSettings
+      if(persisted)this.persist()
       throw e
     }
     if(this.p.entry!==oldEntry||this.p.settings.engine!==oldSettings.engine||this.p.settings.onlineTex!==oldSettings.onlineTex){
@@ -297,6 +347,37 @@ ${zh?'说明结论的适用范围。':'State the scope of the conclusions.'}
     // share the actual text across simultaneous proofing dimensions.
     return {files:{...files,...this.drafts(drafts)},entry,...structuredClone({settings,build:this.build?{ok:this.build.ok,diagnostics:this.build.diagnostics}:null})}
   }
+  currentPDF(fingerprint,files){
+    return !!this.latest&&this.latest.fingerprint===fingerprint&&this.latest.entry===this.p.entry&&
+      Object.keys(files).every(name=>this.latest.files[name]===files[name])
+  }
+  translationLookup(input){
+    try{
+      if((input.provider??this.p.settings.provider)==='lmstudio'&&input.localPort!=null&&input.localPort!==this.p.settings.localPort)return {}
+      if(!this.p.jobs.some(j=>j.type==='translation'&&j.translationVersion===1))return {}
+      const snapshot={files:{...this.p.files,...this.drafts(input.drafts)}}
+      const selection=translationSelection(snapshot,input)
+      if(selection.kind==='text'&&!this.currentPDF(selection.fingerprint,snapshot.files))return {}
+      const match=reusableTranslation(this.p.jobs,{selection,entry:this.p.entry,
+        ...requestSettings(input,this.p.settings,true),...translationKey(input,selection,snapshot)})
+      return match?{id:match.id}:{}
+    }catch{return {}}
+  }
+  translationCheck({id,drafts}){
+    const job=this.p.jobs.find(j=>j.id===id&&j.type==='translation')
+    const s=job?.selection
+    const reject=reason=>({canReplace:false,reason})
+    if(job?.status!=='done'||s?.kind!=='source'||!job.translation)return reject('readonly')
+    if(job.ids?.length)return reject('handled')
+    if(job.translation.trim()===s.text.trim())return reject('identical')
+    const source=this.p.files[s.file]
+    if(drafts&&Object.hasOwn(drafts,s.file)&&drafts[s.file]!==source)return reject('dirty')
+    if(job.entry!==this.p.entry||typeof source!=='string'||digest(source)!==job.sourceDigest||
+        !source.startsWith(s.text,s.from))return reject('changed')
+    try{this.checkDisk(s.file)}catch{return reject('changed')}
+    try{this.checkTranslation(job,job.translation,source)}catch{return reject('protected')}
+    return {canReplace:true,reason:'ready'}
+  }
   checkTranslation(job,value,expected){
     const s=job?.selection,source=this.p.files[s?.file]
     if(job?.type!=='translation'||job.status!=='done'||s?.kind!=='source'||!/\.(?:tex|ltx|txt|md)$/i.test(s.file))
@@ -386,18 +467,18 @@ ${zh?'说明结论的适用范围。':'State the scope of the conclusions.'}
     const {type,dim,priorId}=input
     let selection=input.selection
     const translating=type==='translation'
-    const provider=input.provider??this.p.settings.provider
-    const requestedModel=input.model??this.p.settings.models[provider]??''
-    const model=provider==='gpt'?gptModel(requestedModel):requestedModel
-    const transport=transportFor(provider)
-    const effort=input.effort??this.p.settings.effort
-    if(!Object.hasOwn(providers,provider)||!['proof','revision','translation'].includes(type)||type==='proof'&&!Object.hasOwn(dimensionsById,dim))throw Error('请选择有效的任务。')
+    const {provider,model,transport,effort,quick,localPort:port}=requestSettings(input,this.p.settings,translating)
+    const endpoint=port?{localPort:port}:{}
+    if(port&&input.localPort!=null&&input.localPort!==port)throw Error('本机 API 端口已变更，请重新选择模型。')
+    if(!['proof','revision','translation'].includes(type)||type==='proof'&&!Object.hasOwn(dimensionsById,dim))throw Error('请选择有效的任务。')
     if(translating&&(priorId||input.image||selection?.imageData||input.reference||input.referenceName||input.pdfText||dim))
       throw Error('翻译仅接受选中文字，请勿附带截图、附件或历史记录。')
+    if(selection&&Object.hasOwn(selection,'imageData')){
+      const {imageData,...textOnly}=selection
+      selection=textOnly
+    }
     const prompt=translating?'':String(input.prompt||'').trim().slice(0,8000)
     if(type==='revision'&&!prompt)throw Error('请输入修改要求。')
-    if(provider!=='ollama'&&!this.tools[transport])throw Error('未检测到 '+providers[transport]+' 命令行，请安装并登录后在项目设置中刷新检测。')
-    if(this.running()>=24)throw Error('排队任务较多，请等待部分任务完成。')
     if(!translating&&selection&&!Object.hasOwn(this.p.files,selection.file))throw Error('选区已失效。')
     const prior=this.p.jobs.find(j=>j.id===priorId)
     if(priorId&&(!prior||prior.type==='translation'))throw Error('上一轮任务不属于当前项目。')
@@ -405,16 +486,22 @@ ${zh?'说明结论的适用范围。':'State the scope of the conclusions.'}
     const snapshot=this.snapshot(input.drafts)
     if(translating)selection=translationContext(snapshot,input).selection
     const fp=selection?.fingerprint||input.fingerprint
-    if(fp&&(!this.latest||fp!==this.latest.fingerprint||this.latest.entry!==this.p.entry||
-      Object.keys(snapshot.files).some(name=>this.latest.files[name]!==snapshot.files[name])))throw Error('PDF 选区已过期，请重新编译并选择内容。')
+    if(fp&&!this.currentPDF(fp,snapshot.files))throw Error('PDF 选区已过期，请重新编译并选择内容。')
     if(selection?.kind==='source'&&Number.isInteger(selection.from)&&selection.text&&
        snapshot.files[selection.file].slice(selection.from,selection.from+selection.text.length)!==selection.text)throw Error('选区已改变，请重新选择。')
+    const translation=translating?{quick,...translationKey(input,selection,snapshot)}:null
+    if(translating&&input.reuse===true){
+      const match=reusableTranslation(this.p.jobs,{...translation,...endpoint,entry:this.p.entry,selection,provider,model,effort})
+      if(match)return match.id
+    }
+    if(needsCLI(provider)&&!this.tools[transport])throw Error('未检测到 '+providers[transport]+' 命令行，请安装并登录后在项目设置中刷新检测。')
+    if(this.running()>=24)throw Error('排队任务较多，请等待部分任务完成。')
     const job={id:uid(),locale:input.locale==='en'?'en':'zh',entry:this.p.entry,num:(this.p.jobs.at(-1)?.num||0)+1,type,provider,transport,dim,model,effort,prompt,
       selection,priorId,turn:(prior?.turn||0)+1,referenceName:String(input.referenceName||'').slice(0,250),
-      ...(translating?{targetLanguage:input.targetLanguage,...(selection.kind==='source'?{sourceDigest:digest(snapshot.files[selection.file])}:{})}:{}),
+      ...translation,...endpoint,
       title:translating?translationTitle(input):type==='proof'?dimensionsById[dim].name:prompt.slice(0,55),
       status:'queued',stage:'等待可用线程',created:now(),archived:false}
-    const image=input.image
+    const image=provider==='lmstudio'||provider==='dsh'?undefined:input.image
     if(image){
       if(typeof image!=='string'||image.length>=18000000||!/^data:image\/png;base64,[a-zA-Z0-9+/=]+$/.test(image))throw Error('截图过大或格式错误，请缩小选区后重试。')
       const bytes=Buffer.from(image.split(',')[1],'base64')
@@ -443,7 +530,10 @@ ${zh?'说明结论的适用范围。':'State the scope of the conclusions.'}
   }
   pump() {
     while(this.controllers.size<4&&this.queue.length){
-      const task=this.queue.shift()
+      // Let an interactive request go first, then always serve the oldest job.
+      const priority=this.gavePriority?-1:this.queue.findIndex(t=>t.job.type==='translation')
+      this.gavePriority=priority>0
+      const task=priority>0?this.queue.splice(priority,1)[0]:this.queue.shift()
       const ctrl=new AbortController()
       this.controllers.set(task.job.id,ctrl)
       this.start(task,ctrl.signal).catch(e=>{
@@ -453,19 +543,27 @@ ${zh?'说明结论的适用范围。':'State the scope of the conclusions.'}
         this.pump()
       })
     }
+    if(!this.queue.length)this.gavePriority=false
   }
   async start({job,snapshot,extra},signal){
     job.status='running';job.started=now()
+    const project=this.p
+    const preview=text=>{
+      if(this.p!==project||job.status!=='running'||job.type!=='translation'||signal.aborted||
+        typeof text!=='string'||!text||text.length>24000)return
+      this.notify({id:project.id,session:project.session,translationPreview:{id:job.id,text}})
+    }
     const stage=s=>{if(!signal.aborted){job.stage=s;this.notify({id:this.p.id,session:this.p.session,jobs:this.p.jobs,items:this.p.items})}}
     stage('准备独立副本')
     try {
-      const result=await this.launcher(snapshot,{...job,...extra},{tools:this.tools,data:this.data,signal,stage})
+      const result=await this.launcher(snapshot,{...job,...extra},{tools:this.tools,data:this.data,signal,stage,preview})
       if(signal.aborted)throw Error('已取消')
       const ids=[]
       if(job.type==='translation'){
         if(typeof result.translation!=='string'||!result.translation.trim()||result.translation.length>30000)
           throw Error(job.locale==='en'?'The model returned no usable translation.':'模型没有返回有效译文。')
         job.translation=result.translation
+        job.streamed=result.streamed===true
       }
       for(const patch of job.type==='translation'?[]:result.items){
         const old=this.p.items.find(i=>i.file===patch.file&&i.status==='pending'&&!i.edited&&this.p.jobs.find(j=>j.id===i.jobId)?.provider!=='local'&&i.oldText===patch.oldText&&i.newText===patch.newText&&i.start===patch.start)
@@ -502,6 +600,7 @@ ${zh?'说明结论的适用范围。':'State the scope of the conclusions.'}
     return this.p.jobs
   }
   close(){
+    this.connectionTest?.controller.abort()
     this.engine.cancel()
     this.queue.length=0
     for(const c of this.controllers.values())c.abort()

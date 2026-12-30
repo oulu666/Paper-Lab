@@ -99,13 +99,34 @@ export function detectTools(res){
   const home=os.homedir(), local=process.env.LOCALAPPDATA||path.join(home,'AppData','Local')
   const npm=process.env.APPDATA||path.join(home,'AppData','Roaming')
   const native=path.join(npm,'npm','node_modules','@openai','codex','node_modules','@openai','codex-win32-x64','vendor','x86_64-pc-windows-msvc','bin','codex.exe')
+  const dshBins=process.platform!=='win32'?[path.join(home,'.local','bin','dsh')]:[
+    ...[path.join(local,'Programs'),path.join(home,'AppData','Local','Programs'),process.env.ProgramFiles].filter(Boolean).map(base=>path.join(base,'DeepSeek Harness','resources','runtime','cli','bin','dsh.cmd')),
+    path.join(home,'.local','bin','dsh.exe'),path.join(npm,'npm','dsh.cmd'),
+    ...(process.env.PATH||'').split(path.delimiter).filter(dir=>path.isAbsolute(dir)).map(dir=>path.join(dir,'dsh.cmd'))
+  ]
   return {
     tectonic:executable('tectonic',[path.join(res,'runtime','tectonic.exe')]),
     xelatex:executable('xelatex'),pdflatex:executable('pdflatex'),lualatex:executable('lualatex'),bibtex:executable('bibtex'),biber:executable('biber'),
     codex:executable('codex',[native,path.join(home,'.local','bin','codex.exe'),path.join(home,'.cargo','bin','codex.exe')]),
+    dsh:executable('dsh',dshBins),
     agy:executable('agy',[path.join(home,'.local','bin','agy.exe'),path.join(home,'.agy','bin','agy.exe'),path.join(local,'Programs','agy','agy.exe'),path.join(home,'.local','bin','agy')]),
     ollama:executable('ollama',[path.join(local,'Programs','Ollama','ollama.exe')])
   }
+}
+
+// 桌面版的命令行可能不在PATH中 仅在普通检测失败后按需查询
+export async function packagedCodex(){
+  if(process.platform!=='win32'||!process.env.SystemRoot)return ''
+  try{
+    const ps=path.join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe')
+    const r=await execute(ps,['-NoProfile','-NonInteractive','-Command',
+      '[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-AppxPackage -Name OpenAI.Codex | Select-Object -First 1 -ExpandProperty InstallLocation'],
+      {timeout:12000,limit:4000})
+    const base=r.stdout.trim()
+    if(r.code!==0||!path.isAbsolute(base)||!/^OpenAI\.Codex_[\w.-]+$/i.test(path.basename(base)))return ''
+    const cli=path.join(base,'app','resources','codex.exe')
+    return fs.statSync(cli).isFile()?cli:''
+  }catch{return ''}
 }
 
 export function execute(exe,args,{cwd,input='',env={},timeout=120000,timeoutMessage,limit=3000000,signal,track}={}){

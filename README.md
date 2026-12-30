@@ -1,8 +1,8 @@
 # Paper Lab
 
-**在同一个窗口里写 LaTeX、看 PDF、逐条核对修改建议。**
+**在同一个窗口里写 LaTeX、看 PDF、翻译选中段落、逐条核对修改建议。**
 
-[下载 Windows x64 单文件版](https://github.com/oulu666/Paper-Lab/releases/download/v1.2.0/Paper-Lab-1.2.0-Windows-x64.exe) · [便携 ZIP](https://github.com/oulu666/Paper-Lab/releases/download/v1.2.0/PaperLab-Windows-x64.zip) · [校验值](https://github.com/oulu666/Paper-Lab/releases/download/v1.2.0/SHA256SUMS.txt) · [中文手册](使用说明.md) · [English guide](docs/GUIDE.en.md)
+[下载 Windows x64 单文件版](https://github.com/oulu666/Paper-Lab/releases/download/v1.3.0/Paper-Lab-1.3.0-Windows-x64.exe) · [便携 ZIP](https://github.com/oulu666/Paper-Lab/releases/download/v1.3.0/PaperLab-Windows-x64.zip) · [校验值](https://github.com/oulu666/Paper-Lab/releases/download/v1.3.0/SHA256SUMS.txt) · [中文手册](使用说明.md) · [English guide](docs/GUIDE.en.md)
 
 ![Paper Lab 中的中文练习。左侧是章节，中间是 PDF，右侧是 GPT 核对分组数据后返回的真实建议与差异。](docs/assets/review.png)
 
@@ -10,7 +10,7 @@
 
 ## 三步上手
 
-1. 下载上方单文件版并双击，或完整解压 ZIP 后运行其中的 `Paper Lab.exe`。首次启动会展开本机资源。发行文件尚未签名，建议核对 [SHA-256](https://github.com/oulu666/Paper-Lab/releases/download/v1.2.0/SHA256SUMS.txt)。
+1. 下载上方单文件版并双击，或完整解压 ZIP 后运行其中的 `Paper Lab.exe`。首次启动会展开本机资源。发行文件尚未签名，建议核对 [SHA-256](https://github.com/oulu666/Paper-Lab/releases/download/v1.3.0/SHA256SUMS.txt)。
 2. 点击示例论文，或按 `Ctrl+O` 选择已有 LaTeX 项目根目录。按 `Ctrl+N` 可创建中文或英文模板。请只打开可信的项目。
 3. 双击 PDF 定位到源码，按 `Ctrl+2` 分栏。停止输入后预览会更新。按 `Ctrl+S` 保存文件，按 `Ctrl+Shift+E` 导出当前 PDF。找不到入口时按 `Ctrl+K` 搜索命令或文件。
 
@@ -24,6 +24,14 @@
 ![示例 PDF 的编译、溢出、术语与引用检查](docs/assets/checks.png)
 
 </details>
+
+## 1.3.0 新增选区翻译
+
+在源码或 PDF 里选中一段文字，点击 **翻译** 或按 `Ctrl+Shift+T`。核对原文与目标语言，点 **开始翻译**。支持简体中文、英语、日语、韩语、法语、德语和西班牙语。
+
+![英译中示例，原文和译文并排显示，百分数、公式和引用保持一致](docs/assets/translation.png)
+
+翻译使用你在项目中选择的模型。请求只包含选文和翻译指令，不附带截图、其他段落或历史。PDF 译文可直接复制。源码译文可在确认后备份并写回原选区，支持撤销。通过右上角 **更多操作 → 翻译记录** 可找回本机保存的译文。
 
 ## 选择如何审阅
 
@@ -43,7 +51,7 @@
 
 ## 测试和性能
 
-Windows x64 同机测试，使用合成论文与独立测试目录。下列耗时为多轮中位数。
+以下是 1.1.3 和 1.2.0 在同一台 Windows x64 电脑上的性能对照，使用合成论文与独立测试目录。下列耗时为多轮中位数。1.3.0 的翻译和回归测试见[测试报告](测试报告.md)。
 
 | 操作 | 1.1.3 | 1.2.0 | 加速比 |
 | --- | ---: | ---: | ---: |
@@ -61,7 +69,9 @@ Windows x64 同机测试，使用合成论文与独立测试目录。下列耗�
 
 Remote suggestions are opt-in. The default route uses the Codex CLI on your computer. Check the material to be sent, compare each suggestion with the original and decide what to apply. Keep independent backups of your work.
 
-[Windows release](https://github.com/oulu666/Paper-Lab/releases/tag/v1.2.0) · [User guide](docs/GUIDE.en.md) · [Privacy](docs/PRIVACY.md#english) · [Build and test](docs/BUILD.md#english)
+Select text in the source editor or PDF and press `Ctrl+Shift+T`. Pick a target language and click **Translate**. Compare and copy the result, or confirm a backed-up replacement in the editor. PDF translations are read-only. Find previous results under **More actions → Translation history**.
+
+[Windows release](https://github.com/oulu666/Paper-Lab/releases/tag/v1.3.0) · [User guide](docs/GUIDE.en.md) · [Privacy](docs/PRIVACY.md#english) · [Build and test](docs/BUILD.md#english)
 
 ![Dark mode with PDF, source editor and local checks](docs/assets/workspace-en.png)
 

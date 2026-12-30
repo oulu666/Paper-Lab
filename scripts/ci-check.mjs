@@ -38,6 +38,7 @@ process.once('exit',()=>{
 if(import.meta.main){
   for(const suite of [
     'core','search','patch-performance','provider-scope',
+    'translation-providers','translation-tex','translation-workspace',
     'recovery','workspace','workspace-safety','engine-cache'
   ])await import('../tests/'+suite+'.test.mjs')
 }

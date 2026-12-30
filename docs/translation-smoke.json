@@ -1,0 +1,14 @@
+{
+  "version": "1.3.0",
+  "status": "pass",
+  "events": [
+    "Source selection opens with seven languages and no automatic request",
+    "Rendered formula, original TeX, two column layout, browser copy and native clipboard fallback",
+    "Cancel confirmation, replace only the selection, undo and keep the unsent revision",
+    "Shortcut opens a scrollable long text preview in a narrow window without sending",
+    "PDF selection translates to English with no image and no source replacement",
+    "Translation history via command menu and cancellation with no file changes"
+  ],
+  "warnings": [],
+  "errors": []
+}

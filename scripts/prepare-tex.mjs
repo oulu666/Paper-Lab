@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url'
 
 const project=fileURLToPath(new URL('../',import.meta.url))
 const work=path.join(project,'.work')
-const version='1.2.0'
+const version=JSON.parse(fs.readFileSync(path.join(project,'package.json'),'utf8')).version
 const bundle='6ffe055852f8faf66c0acbe1a7fb27f87b869a90bad1204f3bf4d9683f597c7c'
 const hashRef='bundles/hashes/https,58,,47,,47,relay.fullyjustified.net,47,default_bundle_v33.tar'
 const packageDir='bundles/data/'+bundle

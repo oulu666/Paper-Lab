@@ -85,11 +85,17 @@ const handle=async(event,cmd,args={})=>{
     case 'compile':return studio.compile(args)
     case 'review':return studio.revise(args)
     case 'job':{
-      if(args.type==='revision'&&args.selection&&args.selection.kind!=='source'&&!args.selection.fingerprint)
+      if((args.type==='revision'||args.type==='translation')&&args.selection&&args.selection.kind!=='source'&&!args.selection.fingerprint)
         throw Error(msg('请在当前 PDF 中重新选择内容。','Select the content in the current PDF again.'))
       return studio.addJob(args)
     }
     case 'jobAction':return studio.jobAction(args)
+    case 'copyTranslation':{
+      const job=studio.p?.jobs.find(j=>j.id===args.id&&j.type==='translation')
+      const text=args.side==='original'?job?.selection?.text:args.side==='result'&&job?.status==='done'?job.translation:null
+      if(typeof text!=='string'||!text||text.length>30000||text.includes('\0'))return false
+      try{require('electron').clipboard.writeText(text);return true}catch{return false}
+    }
     case 'jobImage':return studio.readImage(args.id)
     case 'sync':return {items:studio.p.items,jobs:studio.p.jobs}
     case 'export':{

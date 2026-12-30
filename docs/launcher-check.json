@@ -1,11 +1,11 @@
 {
-    "version":  "1.2.0",
-    "buildID":  "43805455c8df95",
+    "version":  "1.3.0",
+    "buildID":  "0df4c06d7a4a30",
     "preparationMs":  [
-                          3862.5,
-                          12.7,
-                          12.6
+                          4317.2,
+                          17.2,
+                          16
                       ],
-    "embeddedZip":  "43805455c8df95856aff13288896f63e8dcb5dd2b02784cd1cad8e42ca4cb543",
+    "embeddedZip":  "0df4c06d7a4a30bd98b69e6d7fda2dd917410241e7ff0c5b0a6e151b7df984a5",
     "verified":  true
 }

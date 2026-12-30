@@ -20,7 +20,8 @@ export type Settings={
   pageLimit:number;wrap:boolean;fontSize:number
 }
 export type Job={
-  id:string;num:number;type:'proof'|'revision';provider:Provider|'local';transport?:string;dim?:Dim;model?:string;resolvedModel?:string;sample?:boolean;effort?:string;prompt:string;title:string;
+  id:string;num:number;type:'proof'|'revision'|'translation';provider:Provider|'local';transport?:string;dim?:Dim;model?:string;resolvedModel?:string;sample?:boolean;effort?:string;prompt:string;title:string;
+  translation?:string;targetLanguage?:string;entry?:string;sourceDigest?:string
   status:'queued'|'running'|'done'|'failed'|'cancelled';stage:string;summary?:string;created:number;started?:number;ended?:number;
   archived:boolean;selection?:Selection;hasImage?:boolean;priorId?:string;turn:number;ids?:string[];referenceName?:string
 }

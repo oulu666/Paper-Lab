@@ -5,11 +5,13 @@ import {Ctx,type StudioCtx,type ModalState} from './shared'
 import {Dialogs} from './Dialogs'
 import {Shell} from './Shell'
 import {saveDiff,errText,activeJob} from './types'
-import type {Mode,Panel,Project,Settings,Recovery,Selection,Focus,Source,Item,Provider,Files,Build} from './types'
+import type {Mode,Panel,Project,Settings,Recovery,Selection,Focus,Source,Item,Provider,Files,Build,Job} from './types'
 import {locate,lineOf} from '../core/patches.mjs'
 import {dimensionName,t,language,preferenceKey,watchPreferences,stageText} from './locale'
 import {Welcome} from './Welcome'
 import {Commands,DraftRecovery} from './Overlays'
+import {Translation} from './Translation'
+import {translationLimit} from '../core/translation.mjs'
 import {MathProvider} from './MathText'
 import 'katex/dist/katex.min.css'
 import './style.css'
@@ -43,6 +45,7 @@ function App(){
   const [build,setBuild]=useState<Build|null>(null),[goodBuild,setGoodBuild]=useState<Build|null>(null),[compiling,setCompiling]=useState(true),[pages,setPages]=useState<string[]>([])
   const [models,setModels]=useState<string[]>([]),[provider,setProviderState]=useState<Provider>('gpt'),[model,setModel]=useState(''),[effort,setEffort]=useState('medium')
   const [selection,setSelection]=useState<Selection|null>(null),[prompt,setPrompt]=useState(''),[prior,setPrior]=useState(''),[jobId,setJobId]=useState('')
+  const [translation,setTranslation]=useState<{selection?:Selection;id?:string}|null>(null)
   const [modal,openModal]=useState<ModalState>(null),[guide,setGuide]=useState('data'),[confirmation,setConfirm]=useState('')
   const confirmCb=useRef<(answer:boolean)=>void>(()=>{}),timer=useRef<number>(0),compileId=useRef(0),focusId=useRef(0)
   const latest=useRef<{p:Project|null;f:Files}>({p:project,f:files})
@@ -77,6 +80,27 @@ function App(){
     if(same(project,latest.current.p)&&Object.hasOwn(latest.current.f,file))return true
     toast(t('找不到可编辑的原文件。请重新载入项目或选择其他文件。','This file is missing or read-only. Reload the project or select another file.'),true)
     return false
+  }
+  function showTranslation(s?:Selection,id?:string){
+    if(s?.kind==='source'&&!canEdit(s.file))return
+    if(s?.kind==='source'&&!/\.(tex|ltx|txt|md)$/i.test(s.file)){
+      toast(t('请在 TeX、Markdown 或纯文本文稿中选择段落。','Select a passage in a TeX, Markdown or plain text file.'),true);return
+    }
+    if(s?.text&&s.text.length>translationLimit){
+      toast(t('选区超过 6,000 个字符，请分段翻译。','The selection exceeds 6,000 characters. Translate it in smaller sections.'),true);return
+    }
+    if(s&&(!s.text?.trim()||s.kind==='box')){
+      toast(t('请先选中要翻译的文字。','Select the text to translate.'),true);return
+    }
+    if(s?.kind==='text'&&(!build?.ok||build.stale||compiling||s.fingerprint!==build.fingerprint)){
+      toast(t('请在当前 PDF 中重新选中文字。','Reselect the text in the current PDF.'),true);return
+    }
+    setMessage(null);setTranslation({selection:s,id})
+    if(provider==='ollama')void probe('ollama')
+  }
+  function applyTranslation(job:Job){
+    const s=job.selection!
+    return revise({id:job.id,file:s.file,oldText:s.text||'',newText:job.translation||null},'applyTranslation')
   }
   function editFile(f:string){
     if(!canEdit(f))return
@@ -165,7 +189,7 @@ function App(){
   function activate(data:Project){
     const {recovery:found,...p}=data
     latest.current={p,f:p.files};draftId.current++;hadDraft.current=false;setDraftStatus('pending')
-    setMessage(null);decide(false);setCommands(false)
+    setMessage(null);decide(false);setCommands(false);setTranslation(null)
     setRecovery(found||null);setHome(!!p.welcome&&!found);setResume(false)
     setProject(p);setCurrent(p.entry);setFiles(p.files);setPanelState('review')
     setMode('pdf');resetPreview()
@@ -290,7 +314,7 @@ function App(){
       void compile(true,next,latest.current.f)
     }else if(!s.autoCompile)clearTimeout(compileTimer.current)
   }
-  async function revise(i:Item,op:string,value?:string){
+  async function revise(i:Pick<Item,'file'|'id'|'newText'|'oldText'>,op:string,value?:string){
     if(!project||writing.current||opening.current||!same(project,latest.current.p))return
     writing.current=true
     try{
@@ -309,8 +333,9 @@ function App(){
         if(edited){
           toast(t('操作已完成，新输入保留在草稿中。请核对后再保存。','Change applied. Newer edits were kept as a draft. Check them before saving.'),true)
         }else{
-          targeted({file,line,needle:op==='merge'?(i.newText||undefined):i.oldText},op==='merge'?'sync':'review')
-          toast(op==='merge'?t('已备份并合入，可在历史中撤销','Backed up and applied. Undo in History.'):t('已撤销合入，建议回到待审列表','Reverted. The suggestion is pending again.'))
+          const applied=op==='merge'||op==='applyTranslation'
+          targeted({file,line,needle:applied?(i.newText||undefined):i.oldText},applied?'sync':'review')
+          toast(applied?t('已备份并合入，可在历史中撤销','Backed up and applied. Undo in History.'):t('已撤销合入，建议回到待审列表','Reverted. The suggestion is pending again.'))
         }
         setBuild(b=>b?{...b,stale:true}:b)
         void compile(false,next,newFiles)
@@ -388,16 +413,24 @@ function App(){
         return
       }
       if(data.warning)toast(stageText(data.warning),true)
-      if(data.items&&data.jobs)setProject(v=>v&&same(v,p)?{...v,items:data.items,jobs:data.jobs}:v)
+      if(data.items&&data.jobs){
+        if(!data.warning&&!document.querySelector('.tr-dialog[open]')){
+          const previous=p.jobs.filter(j=>j.type==='translation'&&activeJob(j))
+          const ended=previous.length&&data.jobs.find(j=>j.type==='translation'&&(j.status==='done'||j.status==='failed')&&previous.some(old=>old.id===j.id))
+          if(ended)toast(ended.status==='done'?t('翻译完成。请在“更多操作 → 翻译记录”中查看。','Translation ready. Open More actions → Translation history.'):
+            t('翻译未完成，请在翻译记录中查看原因。','Translation failed. See Translation history for details.'),ended.status==='failed')
+        }
+        setProject(v=>v&&same(v,p)?{...v,items:data.items,jobs:data.jobs}:v)
+      }
     })
     request(null,'init').then(activate).catch(e=>setFailure(stageText(errText(e))))
     return off
   },[])
   useEffect(()=>{if(project)void action('locale').catch(()=>{})},[lang,project?.session])
   useEffect(()=>{
-    if(!pending||!project||busy||modal||commands||recovery)return
+    if(!pending||!project||busy||modal||commands||recovery||translation)return
     setPending(false);void run('openPending')
-  },[pending,!!project,busy,modal,commands,recovery])
+  },[pending,!!project,busy,modal,commands,recovery,translation])
   useEffect(()=>{
     if(project)void action('dirty',{dirty:!!changed}).catch(()=>{})
   },[!!changed,project?.id,project?.session])
@@ -442,7 +475,7 @@ function App(){
   },[])
   if(!project)return <div className="launch"><img src="./mark.svg" alt=""/><h1><img className="wordmark" src="./wordmark.svg" alt="Paper Lab"/></h1>{failure?<><p>{failure}</p>{window.paper&&<button className="primary" onClick={()=>void run('open')}>{t('打开本地项目','Open local project')}</button>}</>:<><LoaderCircle className="spin"/>{t('正在载入本地项目…','Opening local project…')}</>}</div>
   const ctx:StudioCtx={project,files,settings:project.settings,dirty,currentFile:current,build,compiling,pages,models,panel,setPanel,activeId,setActiveId,highlight,
-    jobId,setJobId,selection,setSelection,prompt,setPrompt,prior,setPrior,action,run,toast,report,notice,jump,openModal,revise,configure,reviewJob,startRevision,
+    jobId,setJobId,selection,setSelection,prompt,setPrompt,prior,setPrior,action,run,toast,report,notice,jump,openModal,revise,configure,reviewJob,startRevision,showTranslation,applyTranslation,
     check,compile:()=>void compile(true),setGuide,provider,setProvider,model,setModel,effort,setEffort,probe,exportPdf,save,editFile,reviewFilter,setReviewFilter,showHome,showCommands}
   calls.current=ctx
   return <Ctx.Provider value={ctx}><MathProvider key={project.session||project.id} files={files} entry={project.entry} numbers={build?.ok&&!build.stale&&!compiling?build.notation:undefined}>
@@ -451,9 +484,10 @@ function App(){
     </div>
     {home&&<Welcome resume={resume} onClose={()=>setHome(false)}/>}
     {commands&&<Commands close={()=>setCommands(false)} setMode={setMode}/>}
+    {translation&&<Translation initial={translation} close={()=>setTranslation(null)} errorMessage={message?.error?message.text:''}/>}
     {recovery&&<DraftRecovery value={recovery} resolve={resolveDraft}/>}
     {modal&&<Dialogs key={modal} modal={modal} guide={guide} confirmation={confirmation} decide={decide} errorMessage={message?.error?message.text:''}/>}
-    {message&&!modal&&!commands&&!recovery&&<div className={'toast '+(message.error?'error':'')} role={message.error?'alert':'status'}>{message.error?<AlertCircle/>:<Check/>}<span>{message.text}</span><button aria-label={t('关闭','Close')} className="icon" onClick={()=>setMessage(null)}><X/></button></div>}
+    {message&&!modal&&!commands&&!recovery&&!translation&&<div className={'toast '+(message.error?'error':'')} role={message.error?'alert':'status'}>{message.error?<AlertCircle/>:<Check/>}<span>{message.text}</span><button aria-label={t('关闭','Close')} className="icon" onClick={()=>setMessage(null)}><X/></button></div>}
   </MathProvider></Ctx.Provider>
 }
 

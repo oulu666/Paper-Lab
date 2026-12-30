@@ -8,6 +8,14 @@
 .pdf-pages .textLayer[data-main-rotation="90"]{transform:rotate(90deg) translateY(-100%)}
 .pdf-pages .textLayer[data-main-rotation="180"]{transform:rotate(180deg) translate(-100%,-100%)}
 .pdf-pages .textLayer[data-main-rotation="270"]{transform:rotate(270deg) translateX(-100%)}
+.pdf-pages .quick{width:max-content;flex-wrap:wrap;justify-content:center;user-select:none}
+.pdf-pages .quick[hidden]{display:none}
+.pdf-pages .quick .translate{min-height:29px;padding:6px 9px;font-size:12.5px;font-weight:600;background:var(--soft);color:var(--deep)}
+.pdf-pages .quick .translate:hover:not(:disabled){color:var(--deep);box-shadow:inset 0 0 0 1px currentColor}
+.pdf-pages .quick[data-size="compact"] .translate+.primary,
+.pdf-pages .quick[data-size="icons"] button{width:30px;min-height:30px;padding:0}
+.pdf-pages .quick[data-size="compact"] .translate+.primary span,
+.pdf-pages .quick[data-size="icons"] button span{display:none}
 .pdf .findbar{max-width:calc(100% - 24px)}
 .pdf .findbar small{white-space:nowrap;font-variant-numeric:tabular-nums}
 .pdf .findbar>span[role=status]{display:flex;color:var(--muted)}

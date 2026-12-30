@@ -5,6 +5,8 @@ const fs=require('node:fs')
 const path=require('node:path')
 const assert=require('node:assert/strict')
 const {setTimeout:pause}=require('node:timers/promises')
+const translationTest=process.argv.includes('--translation')
+const replay=translationTest&&process.argv.includes('--replay')
 const root=process.cwd()
 const version=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8')).version
 const res=path.resolve(process.env.PAPERLAB_TEST_APP||path.join(root,'release',version,'Windows-x64/resources/app'))
@@ -119,6 +121,11 @@ const enterSource=async text=>{
  await visible('.source-save[data-draft]')
 }
 async function run(){
+ if(translationTest){
+  await require('./translation-smoke.cjs').run({win,js,wait,click,visible,set,key,capture,compiled,evaluate,pause,ok})
+  console.log('TRANSLATION_SMOKE_OK')
+  return finish()
+ }
  await visible('.welcome')
  await set('.welcome-prefs select:nth-of-type(1)','zh')
  await set('.welcome-prefs label:last-child select','light')
@@ -272,4 +279,8 @@ const timeout=setTimeout(()=>void finish(Error('Timed out running the packaged a
 timeout.unref()
 console.log('Trial',path.basename(temp))
 if(!fs.existsSync(path.join(res,'runtime/tectonic.exe'))||!fs.existsSync(path.join(res,'dist/index.html')))throw Error('Please stage the Windows build first.')
-require(path.join(res,'desktop','main.cjs'))
+async function launch(){
+ if(translationTest)await require('./translation-smoke.cjs').setup({res,root,temp,data,replay})
+ require(path.join(res,'desktop','main.cjs'))
+}
+launch().catch(finish)

@@ -1,10 +1,11 @@
 import {memo,useCallback,useEffect,useRef,useState,useMemo,useLayoutEffect} from 'react'
 import type {PointerEvent as PointerEvt,MouseEvent as MouseEvt,CSSProperties,RefObject} from 'react'
 import {TextLayer,type PDFDocumentProxy,type PDFPageProxy} from 'pdfjs-dist'
-import {ChevronLeft,ChevronRight,Scan,RefreshCw,Maximize,ZoomIn,ZoomOut,Search,X,ChevronUp,ChevronDown,MessageSquarePlus,Info,FileWarning,LoaderCircle} from 'lucide-react'
+import {ChevronLeft,ChevronRight,Scan,RefreshCw,Maximize,ZoomIn,ZoomOut,Search,X,ChevronUp,ChevronDown,MessageSquarePlus,Languages,Info,FileWarning,LoaderCircle} from 'lucide-react'
 import {openPdf,captureCrop,extractPages,pageText,pdfHit,clearTextLayer,textAt} from './pdf'
 import {searchPdf} from '../core/search.mjs'
 import {manuscriptScope} from '../core/dataScope.mjs'
+import {translationLimit} from '../core/translation.mjs'
 import {forwardSync,reverseSync,findSourceText,normalized} from '../core/sync.mjs'
 import type {Project,Focus,Point,Rect,Selection,Build,Files,Source,Job} from './types'
 import {activeJob,errText} from './types'
@@ -14,6 +15,7 @@ import './reader.css'
 interface Props{
   build:Build|null;compiling:boolean;files:Files;project:Project;focus:Focus|null;stale:boolean;
   onCompile:()=>void;onJump:(s:Source)=>void;onSelect:(s:Selection)=>void;closeMark:()=>void;
+  onTranslate?:(s:Selection)=>void
   onText:(pages:string[])=>void;onLog:()=>void;onPage?:(p:number)=>void;error:(e:unknown)=>void
 }
 type Size={w:number;h:number}
@@ -22,7 +24,7 @@ type Zoom='width'|'page'|'fixed'
 type SearchHit={term:string;occ:number;visit:number}
 interface PageProps{
   doc:PDFDocumentProxy;n:number;scale:number;size:Size;top:number;left:number;dpi:number;urgent:boolean;
-  boxMode:boolean;focus:Focus|null;anchor?:Point;jobs?:Job[];pageLabel:string
+  boxMode:boolean;canTranslate:boolean;focus:Focus|null;anchor?:Point;jobs?:Job[];pageLabel:string
   onMeasure:(n:number,size:Size)=>void;onBoxDone:()=>void;search?:SearchHit
   latest:RefObject<Props>;pending:RefObject<string|null>
 }
@@ -58,6 +60,42 @@ function readerInactive(node:HTMLElement|null){
   return !node||!!node.closest('.reading-area.source,[hidden],[inert]')||!!document.querySelector('dialog[open]')
 }
 
+function textSource(current:Props,n:number,text:string,x:number,y:number){
+  const key=normalized(text)
+  if(!key)return
+  const {points,files,lines}=manuscript(current)
+  const hint=reverseSync(points,n,x,y)
+  const src=findSourceText(files,text,hint) as Source|undefined
+  if(!src)return
+  const near=lines[src.file].slice(src.line-1,src.line+4)
+  const at=normalized(near.join('\n')).indexOf(key)
+  if(at>=0&&at<normalized(near[0]||'').length)return src
+}
+
+// For cross-page selections use only complete, consecutive PDF text layers.
+// The local rectangle anchors the menu on the page where the drag ended.
+function crossPageFragment(layer:HTMLElement,range:Range,text:string){
+  const pages=layer.closest('.pdf-pages')
+  if(!pages)return
+  const layers=Array.from(pages.querySelectorAll<HTMLElement>('.sheet > .textLayer'))
+  const from=layers.findIndex(el=>el.contains(range.startContainer))
+  const to=layers.findIndex(el=>el.contains(range.endContainer))
+  if(from<0||to<=from||(layer!==layers[from]&&layer!==layers[to]))return
+  const first=Number(layers[from].parentElement?.dataset.page)
+  let local:Range|undefined,selected=''
+  for(let i=from;i<=to;i++){
+    const el=layers[i]
+    if(el.dataset.ready!=='true'||Number(el.parentElement?.dataset.page)!==first+i-from)return
+    const part=document.createRange()
+    part.selectNodeContents(el)
+    if(i===from)part.setStart(range.startContainer,range.startOffset)
+    if(i===to)part.setEnd(range.endContainer,range.endOffset)
+    if(el===layer)local=part
+    selected+=part.toString()
+  }
+  if(selected.replace(/\s/g,'')===text.replace(/\s/g,''))return local
+}
+
 // Only dimension changes rebuild this table. Scrolling needs no page DOM reads.
 function pageLayout(count:number,size:Size,sizes:Record<number,Size>,viewport:Viewport,mode:Zoom,factor:number){
   const gap=viewport.w<=535?14:20
@@ -91,8 +129,9 @@ function pageLayout(count:number,size:Size,sizes:Record<number,Size>,viewport:Vi
 function freeCanvas(canvas:Element|null){
   if(canvas instanceof HTMLCanvasElement)canvas.width=canvas.height=0
 }
-const Sheet=memo(function Sheet({doc,n,scale,size,top,left,dpi,urgent,boxMode,focus,anchor,search,jobs,pageLabel,onMeasure,onBoxDone,latest,pending}:PageProps){
+const Sheet=memo(function Sheet({doc,n,scale,size,top,left,dpi,urgent,boxMode,canTranslate,focus,anchor,search,jobs,pageLabel,onMeasure,onBoxDone,latest,pending}:PageProps){
   const root=useRef<HTMLDivElement>(null),paint=useRef<HTMLDivElement>(null),layer=useRef<HTMLDivElement>(null)
+  const quick=useRef<HTMLDivElement>(null)
   const [started,setStarted]=useState(urgent),[page,setPage]=useState<PDFPageProxy|null>(null)
   const [painted,setPainted]=useState(false),[textReady,setTextReady]=useState(false)
   const [failed,setFailed]=useState(false),[textFailed,setTextFailed]=useState(false),[retry,setRetry]=useState(0)
@@ -182,7 +221,8 @@ const Sheet=memo(function Sheet({doc,n,scale,size,top,left,dpi,urgent,boxMode,fo
     cropTask.current=null
     snapshot.current=null
     setCropping(false);setTarget(null);setBox(null)
-    if(layer.current?.contains(window.getSelection()?.anchorNode||null))window.getSelection()?.removeAllRanges()
+    const sel=window.getSelection()
+    if(sel&&(layer.current?.contains(sel.anchorNode)||layer.current?.contains(sel.focusNode)))sel.removeAllRanges()
   },[])
   useLayoutEffect(()=>()=>cropTask.current?.abort(),[])
   useEffect(()=>{dismiss()},[focus?.id,search?.visit,dismiss])
@@ -190,13 +230,47 @@ const Sheet=memo(function Sheet({doc,n,scale,size,top,left,dpi,urgent,boxMode,fo
   useEffect(()=>{
     if(!selecting)return
     const down=(e:PointerEvent)=>{if(!root.current?.contains(e.target as Node))dismiss()}
-    const escape=(e:KeyboardEvent)=>{
-      if(e.key==='Escape'&&!e.defaultPrevented&&!e.isComposing&&!readerInactive(root.current)){cancelDrag();dismiss()}
+    const keyDown=(e:KeyboardEvent)=>{
+      if(e.defaultPrevented||e.isComposing||readerInactive(root.current))return
+      if(e.key==='Escape'){cancelDrag();dismiss();return}
+      if(!canTranslate||target?.kind!=='text'||!e.ctrlKey||!e.shiftKey||e.altKey||e.metaKey||e.key.toLowerCase()!=='t')return
+      if(e.target instanceof Element&&e.target!==document.body&&
+        (!root.current?.closest('.pdf')?.contains(e.target)||e.target.closest('input,textarea,[contenteditable="true"]')))return
+      if(window.getSelection()?.toString()!==target.text)return
+      e.preventDefault()
+      translate()
     }
     document.addEventListener('pointerdown',down,true)
-    document.addEventListener('keydown',escape)
-    return ()=>{document.removeEventListener('pointerdown',down,true);document.removeEventListener('keydown',escape)}
-  },[selecting,dismiss])
+    document.addEventListener('keydown',keyDown)
+    return ()=>{document.removeEventListener('pointerdown',down,true);document.removeEventListener('keydown',keyDown)}
+  },[selecting,dismiss,target,canTranslate])
+  useLayoutEffect(()=>{
+    const sheet=root.current,menu=quick.current,area=sheet?.closest<HTMLElement>('.pdf-scroll'),rect=target?.box
+    if(!sheet||!menu||!area||!rect)return
+    const place=()=>{
+      const frame=area.getBoundingClientRect(),page=sheet.getBoundingClientRect()
+      const x=frame.left-page.left,y=frame.top-page.top
+      const l=Math.max(0,x),r=Math.min(page.width,x+area.clientWidth)
+      const t=Math.max(0,y),b=Math.min(page.height,y+area.clientHeight)
+      const x0=rect.x*scale,x1=(rect.x+rect.w)*scale,y0=rect.y*scale,y1=(rect.y+rect.h)*scale
+      const visible=x0<r&&x1>l&&y0<b&&y1>t
+      menu.hidden=!visible
+      if(!visible)return
+      const room=r-l-10
+      menu.dataset.size=room<185?'icons':room<260?'compact':'full'
+      menu.style.maxWidth=Math.max(0,room)+'px'
+      const w=menu.offsetWidth,h=menu.offsetHeight
+      const below=y1+6,above=y0-h-6
+      const preferred=below+h<=b-5||above<t+5?below:above
+      menu.style.left=clamp((x0+x1-w)/2,l+5,r-w-5)+'px'
+      menu.style.top=clamp(preferred,t+5,b-h-5)+'px'
+    }
+    place()
+    const observer=new ResizeObserver(place)
+    observer.observe(area)
+    area.addEventListener('scroll',place,{passive:true})
+    return ()=>{observer.disconnect();area.removeEventListener('scroll',place)}
+  },[target,scale,top,left,pageLabel,canTranslate])
   useEffect(()=>{
     const el=root.current,txt=layer.current
     if(!el||!txt)return
@@ -248,7 +322,7 @@ const Sheet=memo(function Sheet({doc,n,scale,size,top,left,dpi,urgent,boxMode,fo
     setBox(null)
   }
   function release(e:PointerEvt<HTMLDivElement>){
-    if((e.target as HTMLElement).closest('button,.quick'))return
+    if(e.button!==0||(e.target as HTMLElement).closest('button,.quick'))return
     const current=latest.current
     if(drag.current){
       if(drag.current.pointerId!==e.pointerId)return
@@ -273,24 +347,28 @@ const Sheet=memo(function Sheet({doc,n,scale,size,top,left,dpi,urgent,boxMode,fo
       setBox(region);setTarget({file,line,toLine,box:region,kind:'box'});onBoxDone()
       return
     }
-    const sel=window.getSelection()
-    if(!sel||sel.isCollapsed||!sel.rangeCount||!layer.current?.contains(sel.anchorNode)||!layer.current?.contains(sel.focusNode))return
-    const text=sel.toString().trim().slice(0,6000)
-    if(!text)return
+    const sel=window.getSelection(),txt=layer.current
+    if(!sel||sel.isCollapsed||sel.rangeCount!==1||!txt||!txt.contains(sel.focusNode))return
+    const text=sel.toString()
+    if(!text.trim())return
     if(current.stale){current.error(expired());return}
-    const {points,files,lines}=manuscript(current)
-    const range=sel.getRangeAt(0),rect=range.getBoundingClientRect(),first=range.getClientRects()[0]||rect
-    const {x,y}=point({clientX:first.left+3,clientY:first.top+first.height/2})
-    const hint=reverseSync(points,n,x,y)
-    const src=findSourceText(files,text,hint) as Source|undefined
-    const key=normalized(text),near=src?lines[src.file].slice(src.line-1,src.line+4):[]
-    const at=key?normalized(near.join('\n')).indexOf(key):-1
-    if(!src||at<0||at>=normalized(near[0]||'').length){
-      current.error(noLocation());return
+    if(text.length>translationLimit){
+      current.error(t('一次最多选择 '+translationLimit+' 个字符，请缩短选区后重试。','Select up to '+translationLimit.toLocaleString('en-US')+' characters at a time. Shorten the selection and try again.'))
+      return
     }
-    const pos=point({clientX:rect.left,clientY:rect.top})
+    const selected=sel.getRangeAt(0),single=txt.contains(sel.anchorNode)
+    const range=single?selected:current.onTranslate&&crossPageFragment(txt,selected,text)
+    if(!range){
+      current.error(t('无法完整读取跨页选区，请逐页选择文字。','Could not read the entire selection. Select text on one page at a time.'))
+      return
+    }
+    const rect=range.getBoundingClientRect(),first=range.getClientRects()[0]||rect
+    const {x,y}=point({clientX:first.left+3,clientY:first.top+first.height/2})
+    const src=single?textSource(current,n,text,x,y):undefined
+    if(!src&&!current.onTranslate){current.error(noLocation());return}
+    const start=point({clientX:rect.left,clientY:rect.top}),end=point({clientX:rect.right,clientY:rect.bottom})
     snapshot.current=current
-    setTarget({kind:'text',file:src.file,line:src.line,text,box:{page:n,...pos,w:rect.width/scale,h:rect.height/scale}})
+    setTarget({kind:'text',file:src?.file||'',line:src?.line||1,text,box:regionOf(n,start,end)})
   }
   function double(e:MouseEvt<HTMLDivElement>){
     if(boxMode||e.shiftKey||!layer.current||(e.target as HTMLElement).closest('button'))return
@@ -304,8 +382,15 @@ const Sheet=memo(function Sheet({doc,n,scale,size,top,left,dpi,urgent,boxMode,fo
     dismiss()
     onJump({file:exact.file,line:exact.line,needle:text})
   }
+  function translate(){
+    const current=latest.current
+    if(!current.onTranslate||target?.kind!=='text'||!target.text||!target.box||cropTask.current||readerInactive(root.current))return
+    if(!sameDocument(snapshot.current,current)||!current.build?.fingerprint){dismiss();current.error(expired());return}
+    current.onTranslate({...target,fingerprint:current.build.fingerprint})
+    dismiss()
+  }
   async function send(){
-    if(!target?.box||!page||cropTask.current)return
+    if(!target?.box||!target.file||!page||cropTask.current)return
     if(!sameDocument(snapshot.current,latest.current)){dismiss();latest.current.error(expired());return}
     const controller=new AbortController()
     cropTask.current=controller
@@ -316,7 +401,8 @@ const Sheet=memo(function Sheet({doc,n,scale,size,top,left,dpi,urgent,boxMode,fo
       const imageData=await captureCrop(page,crop,controller.signal)
       if(controller.signal.aborted)return
       if(!sameDocument(snapshot.current,latest.current)){dismiss();latest.current.error(expired());return}
-      latest.current.onSelect({...target,imageData,fingerprint:latest.current.build!.fingerprint})
+      const revision=target.kind==='text'?{...target,text:target.text?.trim()}:target
+      latest.current.onSelect({...revision,imageData,fingerprint:latest.current.build!.fingerprint})
       dismiss()
     }catch(e){if(!controller.signal.aborted)latest.current.error(e)}
     finally{
@@ -328,7 +414,7 @@ const Sheet=memo(function Sheet({doc,n,scale,size,top,left,dpi,urgent,boxMode,fo
   return <div ref={root} data-page={n} role="group" aria-label={pageLabel} style={{width,height,top,left}} className={'sheet '+(boxMode||box&&drag.current?'select-mode':'')}
     onDoubleClick={double} onPointerDownCapture={start} onPointerMove={dragging} onPointerUp={release}
     onPointerCancel={cancelDrag} onLostPointerCapture={cancelDrag}>
-    <div className="page-paint" ref={paint} aria-hidden="true"/><div className="textLayer" ref={layer} style={textStyle}/>
+    <div className="page-paint" ref={paint} aria-hidden="true"/><div className="textLayer" ref={layer} style={textStyle} data-ready={textReady}/>
     {urgent&&!painted&&!failed&&<div className="page-loading" role="status" aria-label={t('页面加载中','Loading page')}><LoaderCircle className="spin"/></div>}
     {(failed||textFailed)&&<button className="page-retry" onClick={()=>setRetry(x=>x+1)}><RefreshCw/>{failed?t('页面加载失败，重试','Page failed to load. Retry'):t('文本层加载失败，重试','Text layer failed to load. Retry')}</button>}
     {!target&&!box&&hits.map((r,i)=><div className={'paper-mark '+markColor} key={i} style={bounds(r,scale,2)}/>)}
@@ -336,9 +422,12 @@ const Sheet=memo(function Sheet({doc,n,scale,size,top,left,dpi,urgent,boxMode,fo
       title={t('清除定位','Clear highlight')} style={{top:Math.max(1,first.y*scale-3),[first.x+first.w/2<size.w/2?'left':'right']:4}}>L{focus.line}<X size={11}/></button>}
     {jobs?.map(j=><div key={j.id} className="job-box" style={bounds(j.selection!.box!,scale)}><b>#{j.num}</b></div>)}
     {box&&<div className="crop" style={bounds(box,scale)}/>}
-    {target?.box&&<div className="quick" style={{left:clamp((target.box.x+target.box.w)*scale-52,5,width-164),top:clamp((target.box.y+target.box.h)*scale+5,6,height-52)}} onMouseDown={e=>e.preventDefault()}>
-      <button className="primary" disabled={cropping} onClick={()=>void send()}>{cropping?<LoaderCircle className="spin"/>:<MessageSquarePlus/>}{t('发给 AI','Send to AI')}</button>
-      <button className="icon" title={t('取消选区','Cancel selection')} onClick={dismiss}><X/></button>
+    {target?.box&&<div className="quick" ref={quick} role="group" aria-label={t('选区操作','Selection actions')} onMouseDown={e=>e.preventDefault()}>
+      {canTranslate&&target.kind==='text'&&<button className="translate" disabled={cropping} onClick={translate} aria-keyshortcuts="Control+Shift+T"
+        aria-label={t('翻译','Translate')} title={t('翻译选中文字','Translate selected text')+' · Ctrl + Shift + T'}><Languages/><span>{t('翻译','Translate')}</span></button>}
+      {target.file&&<button className="primary" disabled={cropping} title={t('发给 AI','Send to AI')} aria-label={t('发给 AI','Send to AI')}
+        onClick={()=>void send()}>{cropping?<LoaderCircle className="spin"/>:<MessageSquarePlus/>}<span>{t('发给 AI','Send to AI')}</span></button>}
+      <button className="icon" title={t('取消选区','Cancel selection')} aria-label={t('取消选区','Cancel selection')} onClick={dismiss}><X/></button>
     </div>}
   </div>
 })
@@ -422,8 +511,10 @@ export default function PdfReader(props:Props){
   const jobs=useMemo(()=>{
     const map=new Map<number,Job[]>()
     for(const job of project.jobs){
-      const n=job.selection?.box?.page
-      if(!n||!activeJob(job))continue
+      if(job.type==='translation'||!activeJob(job))continue
+      const box=job.selection?.box
+      if(!box?.page||![box.x,box.y,box.w,box.h].every(Number.isFinite))continue
+      const n=box.page
       if(job.selection?.fingerprint&&job.selection.fingerprint!==build?.fingerprint)continue
       let group=map.get(n)
       if(!group){group=[];map.set(n,group)}
@@ -628,7 +719,7 @@ export default function PdfReader(props:Props){
           const n=visible.from+i,located=anchor?.page===n&&!(find&&term)
           return <Sheet key={key+'/'+n} n={n} doc={doc} {...layout.dimensions(n)} dpi={viewport.dpi} pageLabel={t('第 '+n+' 页','Page '+n)}
             urgent={n>=visible.first&&n<=visible.last} jobs={jobs.get(n)} latest={latest} pending={pending}
-            onMeasure={onMeasure} onBoxDone={onBoxDone} boxMode={selecting}
+            onMeasure={onMeasure} onBoxDone={onBoxDone} boxMode={selecting} canTranslate={!!props.onTranslate}
             focus={located?focus:null} anchor={located?anchor:undefined} search={result?.page===n?search:undefined}/>
         })}
       </div>}

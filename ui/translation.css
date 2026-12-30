@@ -1,0 +1,96 @@
+dialog.tr-dialog{
+ --muted:#596b83;
+ width:min(960px,calc(100vw - 48px));max-height:calc(100dvh - 46px);
+ overflow:hidden;color:var(--ink);background:var(--surface,#fff);container-type:inline-size;
+}
+dialog.tr-dialog[open]{display:flex;flex-direction:column}
+.tr-dialog :is(h2,h3,p){margin:0}
+.tr-header,.tr-bar,.tr-info p,.tr-actions,.tr-doc,.tr-direction,.tr-columns header,.tr-job-status,.tr-record{
+ display:flex;align-items:center;gap:10px;min-width:0
+}
+.tr-header,.tr-actions,.tr-bar,.tr-info{flex-shrink:0}
+.tr-header{padding:15px 20px;border-bottom:1px solid var(--rule)}
+.tr-header h2{font-size:17px;font-weight:650;line-height:1.4}
+.tr-header .tr-emblem{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:var(--soft);color:var(--b)}
+.tr-header .tr-emblem svg{width:19px;height:19px}
+.tr-header .tr-history span{font-size:12px;color:var(--deep);background:var(--soft);border-radius:5px;padding:2px 6px}
+.tr-bar{padding:15px 22px;position:relative}
+.tr-doc{color:var(--muted);font-size:13px;max-width:31%;gap:6px}
+.tr-doc svg,.tr-info svg,.tr-empty>svg,.tr-record>svg{flex-shrink:0}
+.tr-direction{position:absolute;left:50%;transform:translateX(-50%);gap:12px;font-size:13px}
+.tr-direction>span{color:var(--muted)}
+.tr-direction>svg{color:var(--faint)}
+.tr-direction select{color:var(--deep);font-size:14px;font-weight:600;min-width:106px;background-color:var(--soft);border:1px solid var(--rule);border-radius:8px;padding:6px 10px}
+.tr-direction select:focus-visible,.tr-dialog .tr-body:focus-visible{outline:2px solid var(--focus-ring);outline-offset:-2px}
+.tr-raw{color:var(--deep)}
+.tr-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr);margin:3px 22px 0;min-height:120px;gap:14px;flex:1 1 auto}
+.tr-columns section{display:flex;flex-direction:column;border:1px solid var(--rule2);border-radius:12px;min-width:0;min-height:0;overflow:hidden;height:clamp(185px,25dvh,236px);max-height:100%}
+.tr-columns.tr-medium section{height:clamp(242px,38dvh,390px)}
+.tr-columns.tr-long section{height:clamp(275px,56dvh,620px)}
+.tr-columns .tr-output{border-color:color-mix(in srgb,var(--b) 28%,var(--rule));background:color-mix(in srgb,var(--soft) 21%,transparent)}
+.tr-columns header{padding:7px 12px 7px 17px;border-bottom:1px solid var(--rule);flex-shrink:0;gap:7px;min-height:44px}
+.tr-columns h3{font-size:14px;line-height:1.4;font-weight:650}
+.tr-output h3,.tr-output button.copy-text{color:var(--deep)}
+.tr-columns header small{font-size:12px;color:var(--muted);white-space:nowrap}
+.tr-columns button.copy-text{padding:6px;font-size:12px}
+.tr-columns button.copy-text svg{height:14px;width:14px}
+.tr-dialog .tr-body{padding:16px 17px 24px;line-height:1.95;white-space:pre-wrap;overflow:auto;overflow-wrap:anywhere;user-select:text;cursor:text;min-height:0;flex:1;font-size:15px}
+.tr-body.tr-mono{font:14px/1.85 var(--mono)}
+.tr-body .katex{font-size:1.05em}
+.tr-dialog .tr-empty{display:flex;flex:1;align-items:center;justify-content:center;flex-direction:column;gap:10px;text-align:center;color:var(--muted);outline:none;padding:22px;overflow:auto;min-height:0}
+.tr-empty>svg{width:30px;height:30px;color:var(--b);stroke-width:1.65}
+.tr-empty b{color:var(--ink);font-size:16px}
+.tr-empty p{line-height:1.7;max-width:34ch;overflow-wrap:anywhere;white-space:pre-line;font-size:13px;user-select:text}
+.tr-info{padding:13px 22px 15px;min-height:49px;font-size:13px;color:var(--muted);max-height:17dvh;overflow:auto}
+.tr-info p{gap:7px;line-height:1.6;user-select:text;overflow-wrap:anywhere}
+.tr-info p+p{margin-top:6px}
+.tr-info .tr-error,.tr-job-status.failed{color:var(--danger)}
+.tr-info .tr-ok,.tr-job-status.done{color:var(--green)}
+.tr-actions{border-top:1px solid var(--rule);gap:10px;min-height:65px;padding:13px 22px}
+.tr-model,.tr-confirm{font-size:13px}
+.tr-model{color:var(--muted);flex:0 1 auto}
+.tr-confirm{flex:1 1 auto;line-height:1.5}
+.tr-dialog .tr-records{height:clamp(230px,55dvh,530px);overflow-y:auto;padding:9px 14px 15px}
+.tr-records .tr-empty{height:100%}
+.tr-dialog .tr-record{width:100%;border-radius:9px;text-align:left;padding:14px 12px;justify-content:flex-start;gap:14px}
+.tr-record-text{display:flex;flex-direction:column;flex:1;min-width:0;gap:6px;line-height:1.6}
+.tr-record-text b{font-size:14px;font-weight:500;overflow:hidden;color:var(--ink);text-overflow:ellipsis}
+.tr-record-text small,.tr-job-status{font-size:12px;color:var(--muted)}
+.tr-record-text small{overflow:hidden;text-overflow:ellipsis}
+.tr-job-status.running,.tr-job-status.queued{color:var(--b)}
+html[data-theme=dark] dialog.tr-dialog{--muted:#b2c1d5}
+html[data-theme=dark] .tr-dialog :is(.tr-header button,.tr-columns section:first-child .copy-text,.tr-actions button:not(.primary)){color:var(--muted)}
+html[data-theme=dark] .tr-dialog button:not(.primary):hover:not(:disabled){color:var(--ink);background:var(--hover)}
+html[data-theme=dark] .tr-dialog button.primary{background:#3560ce;color:white}
+html[data-theme=dark] .tr-dialog button.primary:hover:not(:disabled){background:#4370de}
+.tr-dialog .tr-empty p{max-height:100%}
+.tr-dialog .tr-info .tr-error{color:var(--danger)}
+.tr-dialog .tr-actions .tr-setup{color:var(--muted)}
+.tr-dialog .tr-actions .tr-setup svg{width:15px;height:15px}
+.tr-dialog .tr-empty:has(.spin){justify-content:center}
+@container (max-width:760px){
+ .tr-bar{gap:8px;padding:11px 16px}
+ .tr-doc{max-width:29%}.tr-direction{gap:7px}.tr-direction select{min-width:84px;font-size:13px}
+ .tr-columns{margin-inline:16px;gap:10px}
+ .tr-columns header{gap:5px;padding:6px 9px 6px 13px}
+ .tr-columns button.copy-text{font-size:12px;gap:4px}
+ .tr-actions,.tr-info{padding-inline:16px}
+ .tr-dialog .tr-body{font-size:14px;padding:12px 14px}
+}
+@container (max-width:625px){
+ .tr-columns{display:flex;flex-direction:column;overflow:auto}
+ .tr-columns section{flex:none;max-height:42dvh;min-height:145px}
+ .tr-direction{position:static;transform:none}.tr-doc{display:none}
+ .tr-actions{flex-wrap:wrap}.tr-model{max-width:100%}
+}
+@media(max-height:660px){
+ .tr-dialog .tr-header{padding:10px 16px}
+ .tr-dialog .tr-bar{padding-block:9px}
+ .tr-dialog .tr-info{min-height:35px;padding-block:9px}
+ .tr-dialog .tr-actions{padding-block:9px;min-height:53px}
+ .tr-dialog .tr-empty{padding:12px;gap:6px}
+ .tr-dialog .tr-empty>svg:not(.spin){width:22px;height:22px}
+}
+@media(forced-colors:active){
+ .tr-columns .tr-output,.tr-columns section,.tr-actions{border-color:CanvasText}
+}

@@ -15,8 +15,8 @@ using System.Windows.Forms;
 [assembly: AssemblyDescription("Paper Lab · 本地 LaTeX 写作与审阅工作台")]
 [assembly: AssemblyProduct("Paper Lab")]
 [assembly: AssemblyCompany("Paper Lab")]
-[assembly: AssemblyVersion("1.2.0.0")]
-[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyFileVersion("1.3.0.0")]
 
 internal static class Launcher {
     private const string App=@"resources\app\";

@@ -6,7 +6,7 @@ import {searchKeymap,openSearchPanel,search,highlightSelectionMatches,gotoLine,s
 import {bracketMatching,StreamLanguage,HighlightStyle,syntaxHighlighting} from '@codemirror/language'
 import {stex} from '@codemirror/legacy-modes/mode/stex'
 import {tags} from '@lezer/highlight'
-import {LocateFixed,Search,Save,MessageSquarePlus,WrapText,Check} from 'lucide-react'
+import {Languages,LocateFixed,Search,Save,MessageSquarePlus,WrapText,Check} from 'lucide-react'
 import type {Focus,Selection} from './types'
 import {label} from './types'
 import {language,t,type Language} from './locale'
@@ -43,6 +43,7 @@ const zhPhrases=EditorState.phrases.of({
 interface Props{
   file:string;text:string;dirty:boolean;focus:Focus|null;fontSize:number;wrap:boolean;visible:boolean;
   onChange:(file:string,text:string)=>void;onLine:(n:number,c:number)=>void;onSelect:(s:Selection)=>void;
+  onTranslate?:(s:Selection)=>void;
   onLocate:(n:number)=>void;save:()=>void;toggleWrap:()=>void
 }
 type Info={lines:number;selected:number;preview:string}
@@ -87,6 +88,7 @@ class SourceEditor{
       /\.(tex|ltx|bib|sty|cls|tikz)$/i.test(this.file)?[tex,syntaxHighlighting(color)]:[],
       keymap.of([
         {key:'Mod-Enter',run:()=>this.locate()},
+        {key:'Ctrl-Shift-t',run:()=>this.choose('translate')},
         {key:'Mod-g',run:v=>!searchPanelOpen(v.state)&&gotoLine(v)},
         ...defaultKeymap,...historyKeymap,...searchKeymap,indentWithTab
       ]),
@@ -224,12 +226,16 @@ class SourceEditor{
     this.props.onLocate(this.locating)
     return true
   }
-  send(){
+  choose(action:'revise'|'translate'){
     const state=this.view?.state
-    if(!state)return
-    const r=state.selection.main,start=state.doc.lineAt(r.from)
+    const callback=action==='translate'?this.props.onTranslate:this.props.onSelect
+    if(!state||!callback||!this.props.visible||this.invalidated||this.file!==this.props.file)return false
+    const r=state.selection.main
+    if(action==='translate'&&(r.empty||state.selection.ranges.length!==1))return false
+    const start=state.doc.lineAt(r.from)
     const end=state.doc.lineAt(r.empty?r.to:r.to-1)
-    this.props.onSelect({kind:'source',file:this.file,line:start.number,toLine:end.number,from:r.empty?start.from:r.from,text:r.empty?start.text:state.sliceDoc(r.from,r.to)})
+    callback({kind:'source',file:this.file,line:start.number,toLine:end.number,from:r.empty?start.from:r.from,text:r.empty?start.text:state.sliceDoc(r.from,r.to)})
+    return true
   }
   destroy(){
     this.view?.destroy()
@@ -251,6 +257,7 @@ export default function Editor(props:Props){
   useLayoutEffect(()=>editor.current?.sync(props,pane.current!))
   const locate=t('定位到 PDF','Locate in PDF'),find=t('查找与替换','Find and replace'),save=t('保存源码','Save source')
   const go=t('跳转到行','Go to line'),toggle=t('自动换行','Wrap lines')
+  const canTranslate=!!props.onTranslate&&info.selected>0
   const count=info.selected||props.text.length
   const number=numbers[language()].format
   const formatted=number(count)
@@ -266,13 +273,17 @@ export default function Editor(props:Props){
     </div>
     <div ref={host} className="cm-host" style={{fontSize:props.fontSize}}/>
     {props.visible&&<LiveFormula text={info.preview} caption={t('选区排版预览','Selection preview')}/>}
-    <div className="editor-foot">
+    <div className={'editor-foot'+(canTranslate?' has-translation':'')}>
       <button className="source-lines" title={go+' · Ctrl + G'} aria-label={go} aria-keyshortcuts="Control+G" onClick={()=>{const v=editor.current?.view;if(v)gotoLine(v)}}>
         {number(info.lines)}{t(' 行',info.lines===1?' line':' lines')}
       </button>
       <span className="source-count ellip" title={chars+' · '+t('源码按 UTF-16 计，含空格和换行','Source counted in UTF-16 units, including spaces and line breaks')}>{chars}</span>
       <span className="source-hint">Ctrl + Enter {t('定位至 PDF','to locate in PDF')}</span>
-      <button className="blue" onClick={()=>editor.current?.send()}><MessageSquarePlus/>{info.selected?t('选区修订','Revise selection'):t('修订当前行','Revise line')}</button>
+      {canTranslate&&<button type="button" className="source-translate" title={t('翻译选区','Translate selection')+' · Ctrl + Shift + T'}
+        aria-keyshortcuts="Control+Shift+T" onMouseDown={e=>e.preventDefault()} onClick={()=>editor.current?.choose('translate')}>
+        <Languages aria-hidden="true"/>{t('翻译','Translate')}
+      </button>}
+      <button className="blue" onClick={()=>editor.current?.choose('revise')}><MessageSquarePlus/>{info.selected?t('选区修订','Revise selection'):t('修订当前行','Revise line')}</button>
     </div>
   </section>
 }

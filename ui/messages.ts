@@ -1,5 +1,14 @@
 // 仅匹配应用生成的完整提示 保留路径和外部工具输出
 const messages:Record<string,string>={
+  '这份译文仅供查看和复制。':'This translation can only be viewed or copied.',
+  '翻译后原文或主文档已变化，请重新选择并翻译。':'The source or main document has changed. Reselect and translate the passage.',
+  '没有可安全替换的译文。':'No translation is available for safe replacement.',
+  '选区涉及受保护的 LaTeX 结构，译文只能复制。':'The selection crosses protected LaTeX syntax. You can still copy the translation.',
+  '这份译文已经处理，请在历史中查看。':'This translation has already been processed. See History.',
+  '翻译仅接受选中文字，请勿附带截图、附件或历史记录。':'Send only the selected text, without screenshots, attachments or previous tasks.',
+  '正在翻译选区':'Translating selection',
+  'Ollama 正在翻译选区':'Ollama is translating the selection',
+  '模型没有返回有效译文。':'The model returned no usable translation.',
   '无法验证窗口。':'Paper Lab could not verify this window.',
   '项目已切换，请重新操作。':'The active project has changed. Try again in the current project.',
   '请选择 Markdown 文件。':'Choose a Markdown file.',

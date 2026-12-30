@@ -17,6 +17,8 @@ export type StudioCtx={
   toast:(s:string,error?:boolean)=>void;report:(e:unknown)=>void;notice:(text:string)=>Promise<boolean>;
   jump:(s:Source,type?:'pdf'|'source'|'both')=>void;openModal:(m:ModalState)=>void;
   showHome:()=>void;showCommands:()=>void;
+  showTranslation:(s?:Selection,id?:string)=>void;
+  applyTranslation:(job:Job)=>Promise<void>;
   revise:(item:Item,op:string,v?:string)=>Promise<void>;configure:(s:Settings,entry?:string)=>Promise<void>;
   reviewJob:(id:string)=>void;startRevision:(s?:Selection|null,prior?:string,prompt?:string)=>boolean|void;
   check:(dims:string[],ref?:{name:string;text:string})=>Promise<boolean>;compile:()=>void;setGuide:(d:string)=>void;

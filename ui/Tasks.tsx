@@ -18,7 +18,7 @@ const stopped=(j:Job)=>j.status==='failed'||j.status==='cancelled'
 const answer=(j:Job)=>j.status==='done'&&j.summary?j.summary:stageText(j.summary||j.stage||'')
 const taskDate=(ms:number)=>new Date(ms).toLocaleString(language()==='zh'?'zh-CN':'en-GB',{dateStyle:'medium',timeStyle:'short'})
 
-function useModelIssue(){
+export function useModelIssue(){
  const {project,provider,models,model}=useStudio()
  if(provider==='ollama'){
    if(!models.length)return t('请启动本机 Ollama，安装一个本地模型，再点“重新检测”。可在终端运行 ollama list 核对模型。','Start Ollama, install a local model and check again. Run ollama list in a terminal to see installed models.')

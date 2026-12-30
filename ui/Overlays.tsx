@@ -16,6 +16,7 @@ export function Commands({close,setMode}:{close:()=>void;setMode:(m:Mode)=>void}
   {icon:FolderOpen,label:t('打开项目文件夹','Open project folder'),key:'Ctrl O',act:()=>ctx.run('open')},
   {icon:FileCode,label:t('打开 LaTeX 主文档','Open a .tex file'),act:()=>ctx.run('openFile')},
   {icon:FilePlus2,label:t('新建论文项目','New manuscript'),key:'Ctrl N',act:()=>ctx.openModal('project')},
+  {icon:Languages,label:t('翻译记录','Translation history'),act:()=>ctx.showTranslation(),terms:'translation 选区翻译 段落翻译'},
   {icon:Save,label:t('保存全部修改','Save all changes'),key:'Ctrl S',act:()=>void ctx.save()},
   {icon:RefreshCw,label:t('重新编译 PDF','Recompile PDF'),key:'Ctrl B',act:ctx.compile},
   {icon:Download,label:t('导出 PDF','Export PDF'),key:'Ctrl Shift E',act:ctx.exportPdf},

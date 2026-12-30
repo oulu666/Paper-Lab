@@ -1,6 +1,7 @@
 import {useEffect,useId,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {BookMarked,BookOpen,Check,CheckCheck,ChevronDown,ChevronRight,ClipboardCheck,CodeXml,Columns2,Command,Download,Ellipsis,FileCode2,FilePlus2,FileSpreadsheet,FileText,FileWarning,Files,Folder,FolderOpen,FolderPlus,GitBranch,HelpCircle,History,House,Image,List,ListChecks,LoaderCircle,NotebookPen,PanelLeftClose,PanelLeftOpen,RefreshCw,RotateCcw,Save,Search,SearchCheck,Settings2,ShieldCheck,Users,X} from 'lucide-react'
 import {useStudio} from './shared'
+import {Languages} from 'lucide-react'
 import {t} from './locale'
 import {MathText} from './MathText'
 import {activeJob,label,type Mode,type Panel,type Focus,type Build} from './types'
@@ -66,7 +67,7 @@ function item(Icon:typeof X,text:string,fn:()=>void,key=''){
 }
 
 function Topbar({mode,setMode,left,setLeft}:{mode:Mode;setMode:(m:Mode)=>void;left:boolean;setLeft:(b:boolean)=>void}){
- const {project,panel,setPanel,openModal,run,compile,save,exportPdf,dirty,setGuide,showHome,showCommands}=useStudio()
+ const {project,panel,setPanel,openModal,run,compile,save,exportPdf,dirty,setGuide,showHome,showCommands,showTranslation}=useStudio()
  const pending=useMemo(()=>project.items.filter(i=>i.status==='pending').length,[project.items])
  const tasks=useMemo(()=>project.jobs.filter(activeJob),[project.jobs])
  const tabs:[Panel,string,typeof X][]=[['revision',t('修订','Revise'),GitBranch],['proof',t('校对','Proofread'),SearchCheck],['review',t('审阅','Review'),ListChecks]]
@@ -128,6 +129,7 @@ function Topbar({mode,setMode,left,setLeft}:{mode:Mode;setMode:(m:Mode)=>void;le
     <span className="divider"/>
     <Dropdown name={t('更多操作','More actions')} trigger={<Ellipsis/>}>
       {item(Command,t('命令菜单','Command palette'),showCommands,'Ctrl + K')}
+      {item(Languages,t('翻译记录','Translation history'),()=>showTranslation())}
       {projectActions}<hr/>
       {item(Save,t('保存全部源码','Save all source files'),()=>void save(),'Ctrl + S')}
       {item(RefreshCw,t('重新编译','Recompile'),compile,'Ctrl + B')}
@@ -332,7 +334,7 @@ function StatusBar({mode,draftStatus,line,col}:{mode:Mode;draftStatus:ShellProps
 }
 
 export function Shell({mode,setMode,focus,clearFocus,goodBuild,changeSource,onText,draftStatus}:ShellProps){
- const {files,project,currentFile,dirty,panel,setPanel,build,compiling,settings,jump,report,compile,save,startRevision,configure}=useStudio()
+ const {files,project,currentFile,dirty,panel,setPanel,build,compiling,settings,jump,report,compile,save,startRevision,showTranslation,configure}=useStudio()
  const [left,setLeft]=useState(window.innerWidth>=1370)
  const [{width,height},setSize]=useState({width:window.innerWidth,height:window.innerHeight})
  const defaultAside=width>=1500?410:378
@@ -365,11 +367,11 @@ export function Shell({mode,setMode,focus,clearFocus,goodBuild,changeSource,onTe
      <div className={'reading-area '+(stacked?'stacked ':'')+mode} id="studio-reading" style={{'--split':split+'%'} as React.CSSProperties}>
        <PdfReader build={goodBuild} project={project} files={files} focus={focus} compiling={compiling} stale={!!build?.stale||build?.ok===false}
          onCompile={compile} onLog={()=>setPanel('log')} onText={onText} closeMark={clearFocus} error={report}
-         onJump={s=>jump(s,'both')} onSelect={s=>startRevision(s)}/>
+         onJump={s=>jump(s,'both')} onSelect={s=>startRevision(s)} onTranslate={showTranslation}/>
        {mode==='split'&&<Splitter stacked={stacked} value={split} min={minPercent} max={100-minPercent} reset={50} change={setPercent}/>}
        {Object.hasOwn(files,currentFile)&&<Editor visible={mode!=='pdf'} file={currentFile} text={files[currentFile]} focus={focus} dirty={Object.hasOwn(dirty,currentFile)}
          wrap={settings.wrap} fontSize={settings.fontSize} onChange={changeSource} onLine={(line,col)=>setPos({line,col})}
-         onSelect={s=>startRevision(s)} save={()=>void save()} onLocate={line=>jump({file:currentFile,line},'pdf')}
+         onSelect={s=>startRevision(s)} onTranslate={showTranslation} save={()=>void save()} onLocate={line=>jump({file:currentFile,line},'pdf')}
          toggleWrap={()=>void configure({...settings,wrap:!settings.wrap}).catch(report)}/>}
      </div>
      {panel&&<><Splitter right value={side} min={minSide} max={maxSide} reset={defaultAside} change={setAside}/>

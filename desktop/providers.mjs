@@ -6,9 +6,11 @@ import {lineStart,makePatch,unsafeTex} from '../core/patches.mjs'
 import {dimensionsById,experts,gptModel,modelWaitMinutes} from '../core/guides.mjs'
 import {bibliographyRanges,dataSampleFiles,manuscriptScope} from '../core/dataScope.mjs'
 import {normalized} from '../core/sync.mjs'
+import {translationContext,translationResult} from '../core/translation.mjs'
 
 const obj=properties=>({type:'object',additionalProperties:false,properties,required:Object.keys(properties)})
 const str={type:'string'}
+export const translationSchema=obj({translation:str})
 export const responseSchema=obj({summary:str,items:{type:'array',items:obj({file:str,line:{type:'integer'},tier:{type:'integer',enum:[1,2,3]},title:str,why:str,oldText:str,newText:str})}})
 const baseURL='http://127.0.0.1:11434'
 const safeModel=m=>{if(m&&!/^[a-zA-Z0-9][a-zA-Z0-9./:_+-]{0,127}$/.test(m))throw Error('模型 ID 包含不支持的字符。');return m||''}
@@ -167,6 +169,7 @@ function reviewScope(snap,job){
 }
 
 function contextFor(snap,job){
+  if(job.type==='translation')return translationContext(snap,job)
   const {files,entry,settings,build}=snap
   const proof=job.type==='proof',selected=job.selection!=null
   const expert=expertText(experts.find(x=>x.id===settings.expert)||experts[0],job.locale)
@@ -214,8 +217,10 @@ export function modelContext(snap,job){
   return {prompt,truncated}
 }
 
-export function validateReply(raw,snapshot,job,ranges=reviewScope(snapshot,job).ranges){
+export function validateReply(raw,snapshot,job,ranges,translation){
   const data=typeof raw==='string'?JSON.parse(raw.trim().replace(/^```(?:json)?\s*/i,'').replace(/```$/,'').trim()):raw
+  if(job.type==='translation')return translationResult(data,translation??translationContext(snapshot,job),job)
+  ranges??=reviewScope(snapshot,job).ranges
   if(!data||!Array.isArray(data.items)||typeof data.summary!=='string')throw Error(say(job,'模型返回的结构不符合约定，请重试或更换模型。','The model returned an invalid response. Try again or choose another model.'))
   const items=[]
   let skipped=Math.max(0,data.items.length-100)
@@ -268,9 +273,12 @@ export async function modelRun(snapshot,job,{tools,data,signal,stage}){
   if(useGPT)job={...job,provider:'codex',model:gptModel(job.model)}
   if(!['codex','agy','ollama'].includes(job.provider))throw Error(say(job,'修订和校对需要选择可用的模型工具。','Choose an available model before submitting a revision or review.'))
   if(signal.aborted)throw Error(say(job,'已取消','Cancelled'))
-  const {prompt,truncated,ranges}=contextFor(snapshot,job)
+  const translating=job.type==='translation'
+  const context=contextFor(snapshot,job)
+  const {prompt,truncated,ranges}=context
+  const schema=translating?translationSchema:responseSchema
   const model=safeModel(job.model)
-  const image=job.selection!=null&&snapshot.settings.sendImage===true&&/^data:image\/png;base64,[a-zA-Z0-9+/=]+$/.test(job.image||'')?job.image.split(',')[1]:''
+  const image=!translating&&job.selection!=null&&snapshot.settings.sendImage===true&&/^data:image\/png;base64,[a-zA-Z0-9+/=]+$/.test(job.image||'')?job.image.split(',')[1]:''
   let answer,notice='',resolvedModel=''
   if(job.provider==='ollama'){
     stage('检查本地模型')
@@ -281,12 +289,12 @@ export async function modelRun(snapshot,job,{tools,data,signal,stage}){
     const withImage=image&&await ollamaVision(chosen)
     if(signal.aborted)throw Error(say(job,'已取消','Cancelled'))
     if(image&&!withImage)notice=say(job,'此模型不支持图片，已使用选区文本与源码。','This model does not support images. Only the selected text and source were used.')
-    stage('Ollama 正在分析选区与源码')
+    stage(translating?say(job,'Ollama 正在翻译选区','Ollama is translating the selection'):'Ollama 正在分析选区与源码')
     const response=await fetch(baseURL+'/api/chat',{method:'POST',redirect:'error',signal:AbortSignal.any([signal,AbortSignal.timeout(modelWaitMinutes(job.provider,job.effort)*60000)]),
       headers:{'content-type':'application/json'},body:JSON.stringify({
-        model:chosen,stream:false,think:false,format:responseSchema,
+        model:chosen,stream:false,think:false,format:schema,
         messages:[{role:'user',content:prompt,...(withImage?{images:[image]}:{})}],
-        options:{temperature:0.1,num_ctx:job.type==='proof'?12288:8192,num_predict:2600},keep_alive:'1m'
+        options:{temperature:0.1,num_ctx:translating?16384:job.type==='proof'?12288:8192,num_predict:translating?8192:2600},keep_alive:'1m'
       })})
     if(!response.ok)throw Error(say(job,'Ollama 请求失败，请检查本地模型状态。','Ollama could not complete the request. Check the local model.')+' (HTTP '+response.status+')')
     const payload=await response.json()
@@ -297,10 +305,10 @@ export async function modelRun(snapshot,job,{tools,data,signal,stage}){
     if(!exe)throw Error(say(job,'未找到本机命令行。请在项目设置中检查工具状态。','Command line tool unavailable. Check the tool status in project settings.'))
     const dir=fs.mkdtempSync(path.join(folder(path.join(data,'sessions')),'task-'))
     try{
-      fs.writeFileSync(path.join(dir,'schema.json'),JSON.stringify(responseSchema))
+      fs.writeFileSync(path.join(dir,'schema.json'),JSON.stringify(schema))
       if(image)fs.writeFileSync(path.join(dir,'selection.png'),Buffer.from(image,'base64'))
       const {args,input}=cliPlan(job.provider,{model,effort:job.effort,image,prompt,locale:job.locale})
-      stage(useGPT?'GPT 正在审阅 · '+model+' · 通过 Codex':'等待本机 '+(job.provider==='agy'?'Antigravity':'Codex')+' 返回建议')
+      stage(translating?say(job,'正在翻译选区','Translating selection'):(useGPT?'GPT 正在审阅 · '+model+' · 通过 Codex':'等待本机 '+(job.provider==='agy'?'Antigravity':'Codex')+' 返回建议'))
       const minutes=modelWaitMinutes(job.provider,job.effort)
       const timeoutMessage=(useGPT?'GPT':job.provider==='codex'?'Codex':'Antigravity')+say(job,
         ' 等待超过 '+minutes+' 分钟，已停止本次请求，原稿未修改。'+(job.type==='proof'?'可在六维校对中只选失败项，适当降低思考水平再提交。':'可缩小选区或降低思考水平再提交。'),
@@ -323,7 +331,8 @@ export async function modelRun(snapshot,job,{tools,data,signal,stage}){
     }
   }
   let parsed
-  try{parsed=validateReply(answer,snapshot,job,ranges)}catch(e){
+  try{parsed=validateReply(answer,snapshot,job,ranges,context)}catch(e){
+    if(translating&&e instanceof SyntaxError)throw Error(say(job,'模型没有返回可解析的译文，请缩小选区或重试。','The translation could not be read. Try a shorter passage or retry.'))
     if(e instanceof SyntaxError)throw Error(say(job,'模型没有返回可解析的建议，请缩小任务范围后重试。','The model returned unreadable edits. Narrow the request and try again.'))
     throw e
   }

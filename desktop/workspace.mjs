@@ -3,7 +3,9 @@ import path from 'node:path'
 import {randomUUID} from 'node:crypto'
 import {settingsFor,dimensionsById,providers,transportFor,gptModel} from '../core/guides.mjs'
 import {readRecovery,saveRecovery,clearRecovery} from './recovery.mjs'
-import {applyPatch,locate,unsafeTex,createLineLookup,createPatchLocator} from '../core/patches.mjs'
+import {applyPatch,makePatch,locate,unsafeTex,createLineLookup,createPatchLocator} from '../core/patches.mjs'
+import {translationContext,translationTitle} from '../core/translation.mjs'
+import {protectTex,canReplaceTex} from '../core/translationTex.mjs'
 import {safeRelative,scan,encode,folder,inside,readJSON,putJSON,digest,atomic,editableName,detectTools} from './io.mjs'
 import {Compiler} from './engine.mjs'
 import {modelRun,ollamaModels,codexLogin} from './providers.mjs'
@@ -295,7 +297,40 @@ ${zh?'说明结论的适用范围。':'State the scope of the conclusions.'}
     // share the actual text across simultaneous proofing dimensions.
     return {files:{...files,...this.drafts(drafts)},entry,...structuredClone({settings,build:this.build?{ok:this.build.ok,diagnostics:this.build.diagnostics}:null})}
   }
+  checkTranslation(job,value,expected){
+    const s=job?.selection,source=this.p.files[s?.file]
+    if(job?.type!=='translation'||job.status!=='done'||s?.kind!=='source'||!/\.(?:tex|ltx|txt|md)$/i.test(s.file))
+      throw Error('这份译文仅供查看和复制。')
+    if(job.entry!==this.p.entry||typeof source!=='string'||digest(source)!==job.sourceDigest||
+       !Number.isSafeInteger(s.from)||s.from<0||!source.startsWith(s.text,s.from))throw Error('翻译后原文或主文档已变化，请重新选择并翻译。')
+    if(source!==expected)throw Error('该文件有未保存的编辑，请先保存草稿，再进行合入或撤销。')
+    if(typeof value!=='string'||!value.trim()||value===s.text||value.length>30000||unsafeTex(value))
+      throw Error('没有可安全替换的译文。')
+    if(/\.(?:tex|ltx)$/i.test(s.file)){
+      try{
+        if(!canReplaceTex(source,s.from,s.from+s.text.length)||
+          protectTex(s.text).restore(protectTex(value).masked)!==value)throw Error()
+      }catch{throw Error('选区涉及受保护的 LaTeX 结构，译文只能复制。')}
+    }
+    return s
+  }
+  applyTranslation(id,expected){
+    const p=this.p,job=p.jobs.find(j=>j.id===id)
+    const s=this.checkTranslation(job,job?.translation,expected)
+    if(job.ids?.length)throw Error('这份译文已经处理，请在历史中查看。')
+    const patch=makePatch(p.files,{file:s.file,start:s.from,line:s.line,oldText:s.text,newText:job.translation,
+      tier:3,dim:'terms',title:translationTitle(job),why:job.locale==='en'?'Applied a translation of the selected passage.':'已按确认替换选中的段落。'})
+    if(!patch?.newText)throw Error('没有可安全替换的译文。')
+    const item={...patch,id:uid(),jobId:job.id,status:'pending',created:now()}
+    p.items.push(item);job.ids=[item.id]
+    try{return this.revise({id:item.id,action:'merge',expected})}
+    catch(e){
+      if(item.status==='pending'){p.items.pop();job.ids=[]}
+      throw e
+    }
+  }
   revise({id,action,value,expected}){
+    if(action==='applyTranslation')return this.applyTranslation(id,expected)
     const p=this.p,item=p.items.find(i=>i.id===id)
     if(!item)throw Error('未找到建议，请刷新审阅面板。')
     const file=item.file, text=p.files[file]
@@ -312,6 +347,8 @@ ${zh?'说明结论的适用范围。':'State the scope of the conclusions.'}
     }else if((action==='merge'&&item.status==='pending')||(action==='undo'&&item.status==='merged')){
       if(expected!==text)throw Error('该文件有未保存的编辑，请先保存草稿，再进行合入或撤销。')
       const reverse=action==='undo'
+      const origin=p.jobs.find(j=>j.id===item.jobId)
+      if(!reverse&&origin?.type==='translation')this.checkTranslation(origin,item.newText,expected)
       if(!reverse&&unsafeTex(item.newText||''))throw Error('建议包含文件读写或动态命令，请在源码面板中手动核实。')
       const result=applyPatch(text,item,reverse)
       const log=this.writeSource(file,result.text,reverse?'undo':'merge')
@@ -346,22 +383,27 @@ ${zh?'说明结论的适用范围。':'State the scope of the conclusions.'}
     return {change,items:p.items,jobs:p.jobs,warning}
   }
   addJob(input){
-    const {type,dim,selection,priorId}=input
+    const {type,dim,priorId}=input
+    let selection=input.selection
+    const translating=type==='translation'
     const provider=input.provider??this.p.settings.provider
     const requestedModel=input.model??this.p.settings.models[provider]??''
     const model=provider==='gpt'?gptModel(requestedModel):requestedModel
     const transport=transportFor(provider)
     const effort=input.effort??this.p.settings.effort
-    if(!Object.hasOwn(providers,provider)||!['proof','revision'].includes(type)||type==='proof'&&!Object.hasOwn(dimensionsById,dim))throw Error('请选择有效的任务。')
-    const prompt=String(input.prompt||'').trim().slice(0,8000)
+    if(!Object.hasOwn(providers,provider)||!['proof','revision','translation'].includes(type)||type==='proof'&&!Object.hasOwn(dimensionsById,dim))throw Error('请选择有效的任务。')
+    if(translating&&(priorId||input.image||selection?.imageData||input.reference||input.referenceName||input.pdfText||dim))
+      throw Error('翻译仅接受选中文字，请勿附带截图、附件或历史记录。')
+    const prompt=translating?'':String(input.prompt||'').trim().slice(0,8000)
     if(type==='revision'&&!prompt)throw Error('请输入修改要求。')
     if(provider!=='ollama'&&!this.tools[transport])throw Error('未检测到 '+providers[transport]+' 命令行，请安装并登录后在项目设置中刷新检测。')
     if(this.running()>=24)throw Error('排队任务较多，请等待部分任务完成。')
-    if(selection&&!Object.hasOwn(this.p.files,selection.file))throw Error('选区已失效。')
+    if(!translating&&selection&&!Object.hasOwn(this.p.files,selection.file))throw Error('选区已失效。')
     const prior=this.p.jobs.find(j=>j.id===priorId)
-    if(priorId&&!prior)throw Error('上一轮任务不属于当前项目。')
+    if(priorId&&(!prior||prior.type==='translation'))throw Error('上一轮任务不属于当前项目。')
     if(prior?.entry&&prior.entry!==this.p.entry)throw Error('已更换主文档，请重新选择内容。')
     const snapshot=this.snapshot(input.drafts)
+    if(translating)selection=translationContext(snapshot,input).selection
     const fp=selection?.fingerprint||input.fingerprint
     if(fp&&(!this.latest||fp!==this.latest.fingerprint||this.latest.entry!==this.p.entry||
       Object.keys(snapshot.files).some(name=>this.latest.files[name]!==snapshot.files[name])))throw Error('PDF 选区已过期，请重新编译并选择内容。')
@@ -369,7 +411,8 @@ ${zh?'说明结论的适用范围。':'State the scope of the conclusions.'}
        snapshot.files[selection.file].slice(selection.from,selection.from+selection.text.length)!==selection.text)throw Error('选区已改变，请重新选择。')
     const job={id:uid(),locale:input.locale==='en'?'en':'zh',entry:this.p.entry,num:(this.p.jobs.at(-1)?.num||0)+1,type,provider,transport,dim,model,effort,prompt,
       selection,priorId,turn:(prior?.turn||0)+1,referenceName:String(input.referenceName||'').slice(0,250),
-      title:type==='proof'?dimensionsById[dim].name:prompt.slice(0,55),
+      ...(translating?{targetLanguage:input.targetLanguage,...(selection.kind==='source'?{sourceDigest:digest(snapshot.files[selection.file])}:{})}:{}),
+      title:translating?translationTitle(input):type==='proof'?dimensionsById[dim].name:prompt.slice(0,55),
       status:'queued',stage:'等待可用线程',created:now(),archived:false}
     const image=input.image
     if(image){
@@ -419,7 +462,12 @@ ${zh?'说明结论的适用范围。':'State the scope of the conclusions.'}
       const result=await this.launcher(snapshot,{...job,...extra},{tools:this.tools,data:this.data,signal,stage})
       if(signal.aborted)throw Error('已取消')
       const ids=[]
-      for(const patch of result.items){
+      if(job.type==='translation'){
+        if(typeof result.translation!=='string'||!result.translation.trim()||result.translation.length>30000)
+          throw Error(job.locale==='en'?'The model returned no usable translation.':'模型没有返回有效译文。')
+        job.translation=result.translation
+      }
+      for(const patch of job.type==='translation'?[]:result.items){
         const old=this.p.items.find(i=>i.file===patch.file&&i.status==='pending'&&!i.edited&&this.p.jobs.find(j=>j.id===i.jobId)?.provider!=='local'&&i.oldText===patch.oldText&&i.newText===patch.newText&&i.start===patch.start)
         if(old){
           old.alsoBy=[...new Set([...(old.alsoBy||[]),job.id])]
@@ -429,7 +477,7 @@ ${zh?'说明结论的适用范围。':'State the scope of the conclusions.'}
         this.p.items.push(item);ids.push(item.id)
       }
       if(result.resolvedModel)job.resolvedModel=result.resolvedModel
-      job.summary=result.summary
+      job.summary=result.summary||''
       job.ids=ids;job.status='done';job.stage='已完成'
     } catch (e) {
       job.status=signal.aborted?'cancelled':'failed'

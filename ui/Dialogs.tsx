@@ -202,6 +202,7 @@ function Help(){
   [t('在源码中跳转到指定行','Go to a source line'),'Ctrl + G'],
   [t('跳转至源码','Jump to source'),t('双击 PDF','Double-click PDF')],
   [t('从源码定位到 PDF','Locate source in PDF'),'Ctrl + Enter'],
+  [t('翻译源码或 PDF 选中文字','Preview translation of selected source or PDF text'),'Ctrl + Shift + T'],
   [t('框选图表或公式','Select a figure, table or equation'),t('Shift + 拖动','Shift + drag')],
   [t('在修订输入框中发送要求','Send instructions in the revision box'),'Ctrl + Enter'],
   [t('导出 PDF','Export PDF'),'Ctrl + Shift + E'],
@@ -216,6 +217,13 @@ function Help(){
    'Auto-compile refreshes the draft preview when you pause typing. Press Ctrl + S to write changes to your source files. Recovery drafts stay on this device. Save before switching devices. If an external editor changed a file, copy your draft before reloading.')}</p>
   <p>{t('编译失败时会保留上次成功的预览。检查编译日志，修复后按 Ctrl + B 重试。若缺少宏包，可允许 Tectonic 下载依赖，或选择已安装的其他引擎。',
    'If a build fails, the last successful preview stays visible. Check the build log, fix the issue and press Ctrl + B. For missing packages, allow Tectonic to download dependencies or choose another installed engine.')}</p>
+  <h3>{t('翻译选中文字','Translate a selection')}</h3>
+  <p>{t('在 LaTeX 源码中选中一段连续文字，点击“翻译”或按 Ctrl + Shift + T。在 PDF 中划选文字，点击浮条上的“翻译”。Shift 框选图片不能翻译。每次最多 6000 个 UTF-16 代码单元。',
+   'Select a continuous passage in LaTeX and click “Translate” or press Ctrl + Shift + T. In a PDF, select text and click “Translate” on the floating toolbar. Shift-drag regions cannot be translated. The limit is 6,000 UTF-16 code units.')}</p>
+  <p>{t('检测到中文正文时默认译成英语，否则默认译成简体中文。可选简体中文、英语、日语、韩语、法语、德语或西班牙语。在预览中点击“开始翻译”才会向当前模型发送选文和目标语言，默认通过本机 Codex 调用 GPT。完整的 LaTeX 公式、引用等用占位符保护。翻译不附带截图、文稿其他内容、历史或附件。',
+   'The target defaults to English for detected Chinese prose and Simplified Chinese otherwise. Choose Simplified Chinese, English, Japanese, Korean, French, German or Spanish. Only clicking “Translate” in the preview sends the passage and target language to the current model, by default GPT via the local Codex CLI. Placeholders protect complete LaTeX equations and citations. Screenshots, other manuscript content, history and attachments are excluded.')}</p>
+  <p>{t('译文可以复制。PDF 译文只读。源码已保存且原文未变时，可确认“替换选区”。应用先备份再替换，支持撤销。从右上角“更多操作”或 Ctrl + K 打开“翻译记录”，可查看本机保存的原文、译文、目标语言、任务状态和模型来源。',
+   'Copy any translation. PDF translations are read-only. For saved, unchanged source, confirm “Replace selection” to back up the file and replace the passage. You can undo this. Open “Translation history” from “More actions” at the top right or with Ctrl + K. The original, translation, target language, task status and model source stay in the local project record.')}</p>
   <h3>{t('在 PDF 或源码中发起修订','Request revisions in the PDF or source')}</h3>
   <p>{t('划选文字，或按住 Shift 拖动框选图表、公式。点击“发给 AI”，输入要求并发送。也可以在源码中选中文本后发起选区修订。',
    'Select text, or hold Shift and drag around a figure, table or equation. Choose “Send to AI”, then enter and send your instructions. You can also request a revision after selecting text in the source.')}</p>

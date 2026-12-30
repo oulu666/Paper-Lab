@@ -5,7 +5,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import {pathToFileURL} from 'node:url'
-const target=process.argv.includes('--packaged')?'release/1.2.0/Windows-x64/resources/app':'.'
+const version=JSON.parse(fs.readFileSync('package.json','utf8')).version
+const target=process.argv.includes('--packaged')?'release/'+version+'/Windows-x64/resources/app':'.'
 const res=path.resolve(target)
 const {Workspace}=await import(pathToFileURL(path.join(res,'desktop/workspace.mjs')))
 const id=crypto.randomBytes(16).toString('hex')

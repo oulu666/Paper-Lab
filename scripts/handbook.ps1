@@ -8,10 +8,16 @@ $mark = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $root 'publ
 $word = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $root 'public/wordmark.svg')))
 $guide = (ConvertFrom-Markdown -LiteralPath (Join-Path $root '使用说明.md')).Html
 $report = (ConvertFrom-Markdown -LiteralPath (Join-Path $root '测试报告.md')).Html
+if ($guide -notmatch '<h1[^>]*>Paper Lab (\d+\.\d+\.\d+) 使用说明</h1>') { throw 'Missing guide version' }
+$version = $Matches[1]
 $guide = ($guide -replace '<h1[^>]*>[^<]*</h1>','').Replace('<h2 id="','<h2 id="use-')
 $report = ($report -replace '<h1[^>]*>[^<]*</h1>','').Replace('<h2 id="','<h2 id="qa-')
-$introLink = [regex]::Matches($guide,'<h2 id="([^"]+)"')[2].Groups[1].Value
+$introLink = [regex]::Match($guide,'<h2 id="([^"]+)">生成修订和校对建议</h2>').Groups[1].Value
+$translateLink = [regex]::Match($guide,'<h2 id="([^"]+)">选区翻译</h2>').Groups[1].Value
 $screen = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $root 'docs/assets/review.png')))
+$translatedScreen = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $root 'docs/assets/translation.png')))
+$translateHeading = '<h2 id="' + $translateLink + '">选区翻译</h2>'
+$guide = $guide.Replace($translateHeading, $translateHeading + '<img class="screenshot" alt="选区翻译窗口并排显示英文原文、中文译文和公式" src="data:image/png;base64,' + $translatedScreen + '">')
 $nav = ''
 foreach ($part in @($guide,$report)) {
     $nav += if ($part -eq $guide) { '<h3>使用说明</h3>' } else { '<h3>测试记录</h3>' }
@@ -24,7 +30,7 @@ $html = @"
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Paper Lab · 使用说明与测试报告</title>
+<title>Paper Lab $version · 使用说明与测试报告</title>
 <link rel="icon" href="data:image/svg+xml;base64,$mark">
 <style>
 :root{font:16px/1.86 'Segoe UI','Microsoft YaHei UI','Microsoft YaHei',sans-serif;color:#2b3c57;background:#f5f7fb;--blue:#224ec0;--line:#dbe3ef;--ink:#142645}
@@ -47,10 +53,11 @@ blockquote{margin:12px 0;padding:6px 20px;border-left:3px solid #809ed8;backgrou
 @media(max-width:850px){.layout{display:block;margin-top:16px}nav{display:none}section{padding:24px}.wrap{padding:0 14px}h1{font-size:25px}th,td{padding:7px}}
 @media print{body,:root{background:#fff;font-size:10pt}.layout{display:block;margin:0}.wrap{padding:0}section{padding:14px 0;border:none}section+section{break-before:page}nav,.footer{display:none}h2{break-after:avoid}header .wrap{height:62px}}
 </style></head><body id="top">
-<header><div class="wrap"><a href="#top" aria-label="Paper Lab 首页"><img width="37" alt="" src="data:image/svg+xml;base64,$mark"><img width="126" alt="Paper Lab" src="data:image/svg+xml;base64,$word"></a><small>Windows x64 · 1.2.0</small></div></header>
+<header><div class="wrap"><a href="#top" aria-label="Paper Lab 首页"><img width="37" alt="" src="data:image/svg+xml;base64,$mark"><img width="126" alt="Paper Lab" src="data:image/svg+xml;base64,$word"></a><small>Windows x64 · $version</small></div></header>
 <div class="wrap layout"><nav aria-label="目录">$nav</nav><main>
 <section><div class="tag">01 &nbsp; / &nbsp; PAPER LAB</div><h1>从打开论文到接受第一条修改</h1>
-<div class="intro"><strong>双击 Paper Lab.exe。</strong>按 <kbd>Ctrl + O</kbd> 选取项目文件夹，或点击右侧的内置示例。写作、编译、体检和导出都能在本机完成。<a href="#$introLink">了解模型建议与提交范围</a></div>
+<div class="intro"><strong>双击 Paper Lab.exe。</strong>按 <kbd>Ctrl + O</kbd> 选取项目文件夹，或点击右侧的内置示例。写作、编译、体检和导出都能在本机完成。<a href="#$introLink">了解模型建议与提交范围</a>
+<p>在源码中选中文字后按 <kbd>Ctrl + Shift + T</kbd>，或在 PDF 中划选文字后点击“翻译”。预览中点击“开始翻译”才会提交选文。<a href="#$translateLink">查看选区翻译、替换和历史记录</a></p></div>
 <img class="screenshot" src="data:image/png;base64,$screen" alt="中文练习稿与模型返回的 75% 至 80% 修改建议对比">
 <p>图中使用合成数据。按题等权的准确率为 48/60，按组平均为 75%。打开中文练习稿，可以在审阅面板中对照模型建议与原文。</p>
 $guide
@@ -61,8 +68,13 @@ $report
 <div class="footer"><a href="#top">返回顶部 ↑</a></div></section>
 </main></div></body></html>
 "@
-$anchors = [regex]::Matches($html,'<h2 id="([^"]+)"') | ForEach-Object { $_.Groups[1].Value }
-if (($html -match '<script') -or ($anchors.Count -ne 11) -or (($anchors | Sort-Object -Unique).Count -ne 11) -or ($anchors -notcontains $introLink)) {throw 'Unexpected content'}
+$anchors = @([regex]::Matches($html,'<h2 id="([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
+$links = @([regex]::Matches($nav,'<a href="#([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
+if (($html -match '<script') -or -not ($anchors -match '^use-') -or -not ($anchors -match '^qa-') -or
+    ($anchors | Sort-Object -Unique).Count -ne $anchors.Count -or
+    ($links -join '|') -ne ($anchors -join '|') -or $anchors -notcontains $introLink -or $anchors -notcontains $translateLink) {
+    throw 'Unexpected handbook content or navigation'
+}
 [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target)) | Out-Null
 [IO.File]::WriteAllText($target,$html,[Text.UTF8Encoding]::new($false))
 Write-Output $target

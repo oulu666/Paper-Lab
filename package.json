@@ -1,6 +1,6 @@
 {
   "name": "paper-lab-local",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": true,
   "license": "UNLICENSED",
   "type": "module",
@@ -14,6 +14,7 @@
     "bench:compile": "node bench/compiler.mjs",
     "bench:review": "node bench/review/run.mjs",
     "test:desktop": "electron scripts/smoke.cjs",
+    "test:translation": "electron scripts/smoke.cjs --translation",
     "check": "tsc --noEmit",
     "setup:electron": "node node_modules/electron/install.js",
     "stage:win": "npm run build && node scripts/package.mjs --stage",

@@ -17,7 +17,8 @@ type ReviewDraft=Pick<Item,'oldText'|'newText'>&{value:string}
 const Drafts=createContext<Map<string,ReviewDraft>|null>(null)
 
 function Detail({item}:{item:Item}){
-  const {revise,highlight,jump,startRevision,project,run}=useStudio()
+  const {revise,highlight,jump,startRevision,project,run,showTranslation}=useStudio()
+  const translated=project.jobs.some(j=>j.id===item.jobId&&j.type==='translation')
   const drafts=useContext(Drafts)!
   const [draft,setDraft]=useState(()=>drafts.get(item.id))
   const [focusEditor,setFocusEditor]=useState(false)
@@ -69,7 +70,8 @@ function Detail({item}:{item:Item}){
       <button className="blue" title={t('在 PDF 中定位','Locate in PDF')} onClick={()=>highlight(item)}><LocateFixed/>{t('PDF 定位','Show in PDF')}</button>
     </div>
     {!edit&&<div className="actions review-actions">
-      <button className="talk" title={t('带着本条建议继续对话','Discuss this suggestion in chat')} onClick={()=>startRevision({file:item.file,line:item.line,text:source.needle,kind:'source',from:item.start},item.jobId)}><MessageSquare/>{t('对话修改','Discuss')}</button>
+      {translated?<button className="talk" onClick={()=>showTranslation(undefined,item.jobId)}><FileClock/>{t('查看译文','View translation')}</button>:
+      <button className="talk" title={t('带着本条建议继续对话','Discuss this suggestion in chat')} onClick={()=>startRevision({file:item.file,line:item.line,text:source.needle,kind:'source',from:item.start},item.jobId)}><MessageSquare/>{t('对话修改','Discuss')}</button>}
       <div className="flex"/>
       {pending?<><button disabled={busy} onClick={()=>void doAction('ignore')}>{t('忽略','Ignore')}</button>
         <button className="primary" disabled={busy} onClick={()=>item.newText==null?startEdit():void doAction('merge')}>{item.newText==null?<PencilLine/>:<GitMerge/>}{item.newText==null?t('填写修改','Add edit'):t('接受并合入','Merge')}</button></>:merging?
@@ -82,7 +84,7 @@ function Detail({item}:{item:Item}){
   </div>
 }
 function StartReview(){
-  const {project,provider,startRevision,setPanel,openModal,model,models,settings}=useStudio()
+  const {project,provider,startRevision,setPanel,openModal,model,models,settings,showTranslation}=useStudio()
   const codex=provider==='codex'||provider==='gpt'
   const signedOut=codex&&project.codexAuth==='signed-out'
   const missing=provider==='ollama'?(!models?.length||!!model&&!models.includes(model)):!project.available[provider]||codex&&project.codexAuth==='missing'
@@ -91,7 +93,11 @@ function StartReview(){
   const running=project.jobs.filter(j=>['queued','running'].includes(j.status))
   const status=codex?codexStatus(project):missing?t('未检测到','Unavailable'):t('已选择','Selected')
   if(running.length)return <Empty icon={FileClock} title={t(running.length+' 个任务处理中',running.length+(running.length===1?' task in progress':' tasks in progress'))}><p>{stageText(running.at(-1)?.stage||'')}</p>
-    <button className="outline-btn" onClick={()=>setPanel(running.at(-1)?.type==='proof'?'proof':'revision')}>{t('查看进度','View progress')}</button></Empty>
+    <button className="outline-btn" onClick={()=>{
+      const task=running.at(-1)!
+      if(task.type==='translation')showTranslation(undefined,task.id)
+      else setPanel(task.type)
+    }}>{t('查看进度','View progress')}</button></Empty>
   const modelInfo=provider==='gpt'?t('通过本机 Codex 调用 '+(model||settings.models.gpt)+'。','Using '+(model||settings.models.gpt)+' through Codex on this device. '):
     model?t('使用 '+model+'。','Using '+model+'. '):codex?t('跟随本机 Codex 的默认模型。','Using the default Codex model on this device. '):t('使用所选模型。','Using the selected model. ')
   return <div className="start-review">
@@ -160,7 +166,7 @@ const ReviewCards=memo(function ReviewCards({records,activeId,pick}:{records:Ite
 })
 
 function Overview({view}:{view:(job:Job,item:Item)=>void}){
-  const {project,setPanel,setJobId}=useStudio()
+  const {project,setPanel,setJobId,showTranslation}=useStudio()
   // 每个任务计入直接生成和其他任务已生成的相同建议
   const summaries=useMemo(()=>{
     const byId=new Map(project.items.map(i=>[i.id,i]))
@@ -182,7 +188,7 @@ function Overview({view}:{view:(job:Job,item:Item)=>void}){
   },[project.jobs,project.items])
   return <div className="overview">{summaries.map(({job,first,merged})=>
     <div className="overview-item" key={job.id}>
-      <button onClick={()=>{setPanel(job.type==='proof'?'proof':'revision');setJobId(job.id)}}><span>#{job.num}</span><b className="ellip"><MathText text={job.title} compact/></b><ChevronRight/></button>
+      <button onClick={()=>{if(job.type==='translation'){showTranslation(undefined,job.id);return}setPanel(job.type==='proof'?'proof':'revision');setJobId(job.id)}}><span>#{job.num}</span><b className="ellip"><MathText text={job.title} compact/></b><ChevronRight/></button>
       <div className="sub">{jobSource(job)} · {job.archived?t('已归档','Archived'):stageText(job.stage)} · {t(job.turn+' 轮对话',job.turn+(job.turn===1?' turn':' turns'))} · {t('已写入 '+merged+' 处',merged+' merged')}</div>
       {first&&<button className="blue" onClick={()=>view(job,first)}>{t('查看记录','View suggestions')}<ArrowUpRight/></button>}
     </div>)}
